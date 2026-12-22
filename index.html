@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 安全強化：限制 Referer 洩漏專屬旅程網址 -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
+  <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -813,9 +818,11 @@
           if (parsed && typeof parsed === 'object') {
             Object.entries(parsed).forEach(([id, item]) => {
               if (item && typeof item === 'object') {
-                const norm = normalizeState({ ...item, id });
+                const safeId = sanitizeId(id);
+                if (!safeId) return;
+                const norm = normalizeState({ ...item, id: safeId });
                 if (Array.isArray(norm.rows) && norm.rows.length > 0) {
-                  schedulesMap[id] = norm;
+                  schedulesMap[safeId] = norm;
                 }
               }
             });
@@ -826,7 +833,7 @@
         if (rawHist) {
           const parsedHist = JSON.parse(rawHist);
           if (Array.isArray(parsedHist)) {
-            historyIndex = parsedHist.filter(h => h && h.id && schedulesMap[h.id]);
+            historyIndex = parsedHist.filter(h => h && h.id && schedulesMap[sanitizeId(h.id)]);
           }
         }
 
@@ -974,7 +981,8 @@
       }
 
       gridEl.innerHTML = sorted.map(item => {
-        const cached = schedulesMap[item.id];
+        const safeItemId = sanitizeId(item.id);
+        const cached = schedulesMap[safeItemId];
         const title = (cached && cached.title) || item.title || '未命名旅程';
         const rowCnt = cached ? (cached.rows || []).length : (item.rowCount || 0);
         const isDraft = rowCnt === 0;
@@ -991,7 +999,7 @@
                 <h3 class="font-bold text-base text-slate-900 truncate flex-1">${escapeHtml(title)}</h3>
                 <div class="flex items-center gap-1.5 shrink-0">
                   ${isDraft ? '<span class="text-[11px] bg-slate-200/80 text-slate-600 font-semibold px-2 py-0.5 rounded-full">草稿 · 未儲存至雲端</span>' : ''}
-                  <span class="font-mono text-[11px] bg-duck-100 text-slate-700 px-2 py-0.5 rounded-full">#${escapeHtml(item.id)}</span>
+                  <span class="font-mono text-[11px] bg-duck-100 text-slate-700 px-2 py-0.5 rounded-full">#${escapeHtml(safeItemId)}</span>
                 </div>
               </div>
               <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1006,20 +1014,20 @@
               <div class="flex items-center gap-1 flex-wrap">
                 <button
                   type="button"
-                  onclick="duplicateTripById('${item.id}')"
+                  onclick="duplicateTripById('${safeItemId}')"
                   class="text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-duck-100 font-medium transition cursor-pointer"
                   title="複製此旅程為新專屬連結"
                 >📋 複製</button>
                 <button
                   type="button"
-                  onclick="confirmDeleteTripById('${item.id}')"
+                  onclick="confirmDeleteTripById('${safeItemId}')"
                   class="text-xs text-rose-500 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 font-medium transition cursor-pointer"
                   title="徹底刪除此旅程（連同雲端資料列一併移除）"
                 >🗑️ 刪除</button>
               </div>
               <button
                 type="button"
-                onclick="navigateToSchedule('${item.id}')"
+                onclick="navigateToSchedule('${safeItemId}')"
                 class="px-4 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs shadow-2xs transition cursor-pointer shrink-0"
               >開啟規劃 ➔</button>
             </div>
@@ -1082,13 +1090,14 @@
     function recordScheduleInHistory(schedule) {
       if (!schedule || !schedule.id) return;
       const entry = {
-        id: schedule.id,
+        id: sanitizeId(schedule.id),
         title: schedule.title || '未命名旅程',
         updatedAt: Number(schedule.updatedAt) || Date.now(),
         rowCount: Array.isArray(schedule.rows) ? schedule.rows.length : 0,
         memberCount: Array.isArray(schedule.members) ? schedule.members.length : 0
       };
-      const idx = historyIndex.findIndex(h => h.id === schedule.id);
+      if (!entry.id) return;
+      const idx = historyIndex.findIndex(h => h.id === entry.id);
       if (idx !== -1) {
         historyIndex[idx] = entry;
       } else {
@@ -1097,8 +1106,12 @@
     }
 
     function normalizeState(raw) {
-      const base = createCleanState(raw && raw.title ? raw.title : '我的新旅程 🦆', raw && raw.id ? raw.id : '');
+      const safeScheduleId = sanitizeId(raw && raw.id ? raw.id : '', '');
+      const base = createCleanState(raw && raw.title ? raw.title : '我的新旅程 🦆', safeScheduleId);
       const members = Array.isArray(raw.members) && raw.members.length > 0 ? raw.members.map(String) : base.members;
+      const startDate = sanitizeDate(raw && raw.startDate, base.startDate);
+      const endDate = sanitizeDate(raw && raw.endDate, startDate);
+
       const rows = Array.isArray(raw.rows) ? raw.rows.map((r, idx) => {
         const amount = Number(r.amount) || 0;
         const payer = members.includes(r.payer) ? r.payer : members[0];
@@ -1109,11 +1122,11 @@
         const shares = buildNormalizedShares(amount, splitMode, participants, members, r.shares);
 
         return {
-          id: r.id || `row_${Date.now()}_${idx}`,
-          date: r.date || base.startDate,
+          id: sanitizeId(r && r.id ? r.id : '', `row_${Date.now()}_${idx}`),
+          date: sanitizeDate(r && r.date, startDate),
           time: r.time || '',
           spot: r.spot || '',
-          mapUrl: r.mapUrl || '',
+          mapUrl: sanitizeHttpUrl(r.mapUrl || ''),
           content: r.content || '',
           note: r.note || '',
           amount,
@@ -1128,6 +1141,8 @@
       if (raw.transits && typeof raw.transits === 'object') {
         Object.entries(raw.transits).forEach(([key, t]) => {
           if (!t || typeof t !== 'object') return;
+          const safeKey = sanitizeId(key);
+          if (!safeKey) return;
           const amount = Number(t.amount) || 0;
           const payer = members.includes(t.payer) ? t.payer : members[0];
           const splitMode = t.splitMode === 'custom' ? 'custom' : 'equal';
@@ -1137,7 +1152,7 @@
           const shares = buildNormalizedShares(amount, splitMode, participants, members, t.shares);
           const mode = TRANSPORT_MODES.some(m => m.key === t.mode) ? t.mode : 'car';
 
-          transits[key] = {
+          transits[safeKey] = {
             mode,
             duration: t.duration || '',
             content: t.content || '',
@@ -1153,11 +1168,11 @@
 
       const title = raw.title || base.title;
       return {
-        id: raw.id || base.id,
+        id: safeScheduleId || base.id,
         title,
         updatedAt: Number(raw.updatedAt) || Date.now(),
-        startDate: raw.startDate || base.startDate,
-        endDate: raw.endDate || raw.startDate || base.endDate,
+        startDate,
+        endDate,
         members,
         rows,
         transits
@@ -1239,15 +1254,16 @@
 
       const sorted = [...historyIndex].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       const html = sorted.map(item => {
-        const cached = schedulesMap[item.id];
+        const safeItemId = sanitizeId(item.id);
+        const cached = schedulesMap[safeItemId];
         const title = (cached && cached.title) || item.title || '未命名旅程';
-        const isActive = currentRouteView === 'schedule' && item.id === appState.id;
+        const isActive = currentRouteView === 'schedule' && safeItemId === appState.id;
         const rowCnt = cached ? (cached.rows || []).length : (item.rowCount || 0);
         const memberCnt = cached ? (cached.members || []).length : (item.memberCount || 0);
         return `
           <button
             type="button"
-            onclick="switchActiveTrip('${item.id}')"
+            onclick="switchActiveTrip('${safeItemId}')"
             class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition cursor-pointer ${
               isActive ? 'bg-duck-100/90 font-bold text-slate-900' : 'hover:bg-slate-50 text-slate-700'
             }"
@@ -1258,7 +1274,7 @@
                 <span class="truncate">${escapeHtml(title)}</span>
               </div>
               <div class="text-[11px] text-slate-400 pl-4 mt-0.5 flex items-center gap-1.5">
-                <span class="font-mono">#${escapeHtml(item.id)}</span>
+                <span class="font-mono">#${escapeHtml(safeItemId)}</span>
                 <span>· ${rowCnt} 筆行程 · ${memberCnt} 人</span>
               </div>
             </div>
@@ -1503,13 +1519,14 @@
         if (data && data.ok && Array.isArray(data.items)) {
           let changed = false;
           data.items.forEach(meta => {
-            const idx = historyIndex.findIndex(h => h.id === meta.id);
+            const safeMetaId = sanitizeId(meta && meta.id);
+            const idx = historyIndex.findIndex(h => h.id === safeMetaId);
             if (idx !== -1 && meta.title) {
               if (historyIndex[idx].title !== meta.title || Number(meta.updatedAt) > (historyIndex[idx].updatedAt || 0)) {
                 historyIndex[idx].title = meta.title;
                 historyIndex[idx].updatedAt = Number(meta.updatedAt) || historyIndex[idx].updatedAt;
-                if (schedulesMap[meta.id]) {
-                  schedulesMap[meta.id].title = meta.title;
+                if (schedulesMap[safeMetaId]) {
+                  schedulesMap[safeMetaId].title = meta.title;
                 }
                 changed = true;
               }
@@ -1799,12 +1816,14 @@
       `;
 
       dateList.forEach((dStr, idx) => {
-        const shortDate = dStr.slice(5);
-        const wk = getWeekdayName(dStr);
-        const active = selectedDateFilter === dStr;
+        const safeDate = sanitizeDate(dStr);
+        if (!safeDate) return;
+        const shortDate = safeDate.slice(5);
+        const wk = getWeekdayName(safeDate);
+        const active = selectedDateFilter === safeDate;
         html += `
           <button
-            onclick="setDateFilter('${dStr}')"
+            onclick="setDateFilter('${safeDate}')"
             class="px-2.5 py-1 rounded-lg font-semibold whitespace-nowrap transition cursor-pointer ${
               active
                 ? 'bg-duck-500 text-slate-900 shadow-2xs'
@@ -1863,8 +1882,10 @@
     }
 
     function buildMapUrl(row) {
-      if (row.mapUrl && row.mapUrl.trim()) {
-        return row.mapUrl.trim();
+      // 安全強化：僅允許 http/https 網址，防止 javascript: 協議 XSS
+      const safeCustomUrl = sanitizeHttpUrl(row.mapUrl);
+      if (safeCustomUrl) {
+        return safeCustomUrl;
       }
       const query = encodeURIComponent(row.spot || '');
       return `https://www.google.com/maps/search/?api=1&query=${query}`;
@@ -2932,7 +2953,7 @@
       const date = document.getElementById('fDate').value || getTodayStr();
       const time = document.getElementById('fTime').value.trim();
       const spot = document.getElementById('fSpot').value.trim();
-      const mapUrl = document.getElementById('fMapUrl').value.trim();
+      const mapUrl = sanitizeHttpUrl(document.getElementById('fMapUrl').value.trim());
       const content = document.getElementById('fContent').value.trim();
       const note = document.getElementById('fNote').value.trim();
       const total = Math.max(0, Math.round(Number(document.getElementById('fAmount').value) || 0));
@@ -3393,12 +3414,18 @@
               title="點擊直接修改旅伴名字"
             />
           </div>
+          <!-- 安全強化：改傳索引 idx，避免旅伴名稱內含引號造成 onclick XSS -->
           <button
-            onclick="removeMember('${escapeHtml(m)}')"
+            onclick="removeMemberByIndex(${idx})"
             class="text-xs text-rose-500 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 shrink-0 cursor-pointer"
           >移除</button>
         </div>
       `).join('');
+    }
+
+    function removeMemberByIndex(idx) {
+      const name = appState.members[idx];
+      if (name !== undefined) removeMember(name);
     }
 
     function renameMember(idx, rawNewName) {
@@ -3593,6 +3620,29 @@
       const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
       const d = new Date(dateStr);
       return isNaN(d.getTime()) ? '' : days[d.getDay()];
+    }
+
+    // ==================== 安全過濾工具函式 ====================
+    function sanitizeId(rawId, fallback = '') {
+      const cleaned = String(rawId || '').replace(/[^A-Za-z0-9_-]/g, '');
+      return cleaned || fallback;
+    }
+
+    function sanitizeDate(rawDate, fallback = '') {
+      const s = String(rawDate || '').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback;
+    }
+
+    function sanitizeHttpUrl(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      try {
+        const parsed = new URL(s);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return '';
     }
 
     function escapeHtml(str) {
