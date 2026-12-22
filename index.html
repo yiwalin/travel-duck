@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- 安全強化：限制 Referer 洩漏專屬旅程網址 -->
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script、OpenStreetMap Nominatim 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
   <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -411,9 +411,21 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">行程地點名稱 *</label>
-            <input id="fSpot" type="text" required placeholder="例如：清水寺" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-duck-600 outline-none" />
+          <div class="relative" data-spot-autocomplete-wrap>
+            <label class="block text-xs font-bold text-slate-700 mb-1">行程地點名稱 * <span class="font-normal text-slate-400">（輸入自動建議，也可自訂）</span></label>
+            <input
+              id="fSpot"
+              type="text"
+              required
+              autocomplete="off"
+              oninput="handleSpotAutocompleteInput(this.value)"
+              placeholder="例如：清水寺"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-duck-600 outline-none"
+            />
+            <div
+              id="spotAutocompleteDropdown"
+              class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-duck-300 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100"
+            ></div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Google 地圖網址（選填）</label>
@@ -1905,6 +1917,23 @@
       return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=${travelMode}`;
     }
 
+    function extractCoordsFromMapUrl(url) {
+      if (!url) return '';
+      // 匹配 Google Maps 常見經緯度格式：@25.0478,121.5170 或 !3d25.0478!4d121.5170
+      const atMatch = String(url).match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (atMatch) return `${atMatch[1]},${atMatch[2]}`;
+      const dMatch = String(url).match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if (dMatch) return `${dMatch[1]},${dMatch[2]}`;
+      return '';
+    }
+
+    function getBestDirectionParam(row) {
+      if (!row) return '';
+      const coords = extractCoordsFromMapUrl(row.mapUrl);
+      if (coords) return coords;
+      return (row.spot || '').trim();
+    }
+
     function formatSplitBadge(item) {
       const amt = Number(item.amount) || 0;
       const payer = item.payer || '未指定';
@@ -2647,8 +2676,10 @@
 
       const fromRow = appState.rows.find(r => r.id === fromRowId);
       const toRow = appState.rows.find(r => r.id === toRowId);
-      const origin = (fromRow && fromRow.spot) ? fromRow.spot.trim() : '';
-      const destination = (toRow && toRow.spot) ? toRow.spot.trim() : '';
+      const originLabel = (fromRow && fromRow.spot) ? fromRow.spot.trim() : '';
+      const destLabel = (toRow && toRow.spot) ? toRow.spot.trim() : '';
+      const origin = getBestDirectionParam(fromRow);
+      const destination = getBestDirectionParam(toRow);
 
       if (!origin || !destination) {
         if (!silentIfUnconfigured) showToast('上下行程需填寫地點名稱才能估算交通時間');
@@ -2661,7 +2692,7 @@
         return;
       }
 
-      showToast(`正在向 Google 地圖查詢「${origin} ➔ ${destination}」預估時間...`);
+      showToast(`正在向 Google 地圖查詢「${originLabel || origin} ➔ ${destLabel || destination}」預估時間...`);
       try {
         const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${encodeURIComponent(tData.mode)}`;
         const res = await fetch(queryUrl, { method: 'GET' });
@@ -2696,8 +2727,8 @@
 
       const fromRow = appState.rows.find(r => r.id === parts[0]);
       const toRow = appState.rows.find(r => r.id === parts[1]);
-      const origin = (fromRow && fromRow.spot) ? fromRow.spot.trim() : '';
-      const destination = (toRow && toRow.spot) ? toRow.spot.trim() : '';
+      const origin = getBestDirectionParam(fromRow);
+      const destination = getBestDirectionParam(toRow);
 
       if (!origin || !destination) {
         showToast('上下行程需填寫地點名稱才能估算時間');
@@ -2734,7 +2765,91 @@
       if (!e.target.closest('[data-trip-menu-wrap]')) {
         closeTripSwitcherMenu();
       }
+      if (!e.target.closest('[data-spot-autocomplete-wrap]')) {
+        closeSpotAutocomplete();
+      }
     });
+
+    // ==================== 免費地點自動補全（OpenStreetMap Nominatim） ====================
+    let spotAutocompleteTimer = null;
+
+    function closeSpotAutocomplete() {
+      const dd = document.getElementById('spotAutocompleteDropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function handleSpotAutocompleteInput(rawVal) {
+      clearTimeout(spotAutocompleteTimer);
+      const q = String(rawVal || '').trim();
+      const dd = document.getElementById('spotAutocompleteDropdown');
+      if (!dd) return;
+
+      if (q.length < 2) {
+        dd.classList.add('hidden');
+        dd.innerHTML = '';
+        return;
+      }
+
+      spotAutocompleteTimer = setTimeout(async () => {
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=0&accept-language=zh-TW,zh,en&q=${encodeURIComponent(q)}`;
+          const res = await fetch(url, { method: 'GET' });
+          if (!res.ok) return;
+          const items = await res.json();
+          if (!Array.isArray(items) || items.length === 0) {
+            dd.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400">找不到建議地點，可直接保留自訂名稱輸入 ✓</div>`;
+            dd.classList.remove('hidden');
+            return;
+          }
+
+          dd.innerHTML = items.map((item, idx) => {
+            const display = String(item.display_name || '');
+            const shortName = String(item.name || display.split(',')[0] || q).trim();
+            const lat = Number(item.lat);
+            const lon = Number(item.lon);
+            const safeShort = escapeHtml(shortName);
+            const safeDisplay = escapeHtml(display);
+            return `
+              <button
+                type="button"
+                onclick="selectSpotSuggestion(${idx})"
+                data-spot-name="${safeShort}"
+                data-spot-lat="${Number.isFinite(lat) ? lat : ''}"
+                data-spot-lon="${Number.isFinite(lon) ? lon : ''}"
+                id="spot_sug_${idx}"
+                class="w-full text-left px-3 py-2 hover:bg-duck-100 transition cursor-pointer"
+              >
+                <div class="text-xs font-bold text-slate-900 truncate">📍 ${safeShort}</div>
+                <div class="text-[11px] text-slate-500 truncate mt-0.5">${safeDisplay}</div>
+              </button>
+            `;
+          }).join('');
+          dd.classList.remove('hidden');
+        } catch (_) {
+          // 網路或沙盒環境無法連線時靜默略過，不影響使用者正常自訂輸入
+          closeSpotAutocomplete();
+        }
+      }, 450);
+    }
+
+    function selectSpotSuggestion(idx) {
+      const btn = document.getElementById(`spot_sug_${idx}`);
+      if (!btn) return;
+      const name = btn.dataset.spotName || '';
+      const lat = btn.dataset.spotLat || '';
+      const lon = btn.dataset.spotLon || '';
+
+      const spotInput = document.getElementById('fSpot');
+      const mapUrlInput = document.getElementById('fMapUrl');
+      if (spotInput && name) {
+        spotInput.value = name;
+      }
+      if (mapUrlInput && lat && lon) {
+        mapUrlInput.value = `https://www.google.com/maps/search/?api=1&query=@${lat},${lon}`;
+      }
+      closeSpotAutocomplete();
+      showToast('已帶入地點與精準座標，估算交通時間更準確 📍');
+    }
 
     // ==================== 新增 / 編輯行程彈窗 ====================
     function openRowModal(rowId = null) {
@@ -2795,6 +2910,7 @@
     }
 
     function closeRowModal() {
+      closeSpotAutocomplete();
       const modal = document.getElementById('rowModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -3627,6 +3743,7 @@
       const cleaned = String(rawId || '').replace(/[^A-Za-z0-9_-]/g, '');
       return cleaned || fallback;
     }
+  
 
     function sanitizeDate(rawDate, fallback = '') {
       const s = String(rawDate || '').trim();
