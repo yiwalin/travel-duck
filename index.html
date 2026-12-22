@@ -366,8 +366,8 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <!-- 左側主區：行程表與交通連接（桌面版佔 8 欄） -->
-      <section class="lg:col-span-8 space-y-4">
+      <!-- 左側主區：行程表與交通連接（桌面版佔 9 欄，寬敞顯示） -->
+      <section class="lg:col-span-9 space-y-4">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 bg-duck-100/80 border-b border-duck-200 flex items-center justify-between gap-2">
             <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-2">
@@ -408,16 +408,16 @@
         </div>
       </section>
 
-      <!-- 右側欄：即時預算與最少筆數結算（桌面版佔 4 欄並 Sticky 停留） -->
-      <aside id="settlementSection" class="lg:col-span-4 lg:sticky lg:top-40">
+      <!-- 右側欄：即時預算與最少筆數結算（桌面版佔 3 欄並 Sticky 停留） -->
+      <aside id="settlementSection" class="lg:col-span-3 lg:sticky lg:top-40">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs p-4 sm:p-5 space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-1.5"><i data-lucide="wallet" class="w-5 h-5 text-duck-800"></i>即時預算與智慧結算</h2>
             <span class="text-[11px] bg-duck-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">即時連動</span>
           </div>
 
-          <!-- 總花費與人均卡片（可點擊展開查看「已付款金額」與「要帶的預算」） -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+          <!-- 總花費與人均卡片（可點擊展開查看「已付款金額」與「要帶的預算」；桌面版固定單欄上下堆疊） -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
             <!-- 旅程總花費 -->
             <div class="bg-duck-100 border border-duck-300 rounded-2xl overflow-hidden">
               <button
