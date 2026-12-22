@@ -1897,15 +1897,20 @@
       // 安全強化：僅允許 http/https 網址，防止 javascript: 協議 XSS
       const safeCustomUrl = sanitizeHttpUrl(row.mapUrl);
       if (safeCustomUrl) {
-        return safeCustomUrl;
+        // 若是系統自動補全寫入的純座標網址，圖釘跳轉優先改用地點名稱（row.spot）搜尋，
+        // 這樣點過去才能看到 Google 地圖完整的地點資訊卡（照片、評分、營業時間），同時保留背景座標給交通估時使用
+        const isAutoCoordUrl = /google\.[^/]+\/maps\/search\/\?api=1&query=@?-?\d+\.\d+,-?\d+\.\d+/i.test(safeCustomUrl);
+        if (!isAutoCoordUrl) {
+          return safeCustomUrl;
+        }
       }
       const query = encodeURIComponent(row.spot || '');
       return `https://www.google.com/maps/search/?api=1&query=${query}`;
     }
 
     function buildTransitDirectionsUrl(fromRow, toRow, modeKey) {
-      const origin = encodeURIComponent((fromRow && fromRow.spot) ? fromRow.spot.trim() : '');
-      const destination = encodeURIComponent((toRow && toRow.spot) ? toRow.spot.trim() : '');
+      const origin = encodeURIComponent(getBestDirectionParam(fromRow));
+      const destination = encodeURIComponent(getBestDirectionParam(toRow));
       const travelModeMap = {
         transit: 'transit',
         car: 'driving',
@@ -1919,10 +1924,14 @@
 
     function extractCoordsFromMapUrl(url) {
       if (!url) return '';
-      // 匹配 Google Maps 常見經緯度格式：@25.0478,121.5170 或 !3d25.0478!4d121.5170
-      const atMatch = String(url).match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      const str = String(url);
+      // 匹配 Google Maps 官方座標查詢格式：query=25.0478,121.5170 或舊版 query=@25.0478,121.5170
+      const qMatch = str.match(/[?&]query=@?(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (qMatch) return `${qMatch[1]},${qMatch[2]}`;
+      // 匹配 Google Maps 常見網址格式：@25.0478,121.5170 或 !3d25.0478!4d121.5170
+      const atMatch = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
       if (atMatch) return `${atMatch[1]},${atMatch[2]}`;
-      const dMatch = String(url).match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      const dMatch = str.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
       if (dMatch) return `${dMatch[1]},${dMatch[2]}`;
       return '';
     }
@@ -2845,7 +2854,7 @@
         spotInput.value = name;
       }
       if (mapUrlInput && lat && lon) {
-        mapUrlInput.value = `https://www.google.com/maps/search/?api=1&query=@${lat},${lon}`;
+        mapUrlInput.value = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
       }
       closeSpotAutocomplete();
       showToast('已帶入地點與精準座標，估算交通時間更準確 📍');
