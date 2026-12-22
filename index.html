@@ -8,6 +8,7 @@
   <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script、OpenStreetMap Nominatim 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
+  <link rel="icon" type="image/svg+xml" href="./travel-duck-logo.svg" />
   <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -105,9 +106,12 @@
           <button
             type="button"
             onclick="navigateToHome()"
-            class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-duck-400 hover:bg-duck-500 flex items-center justify-center text-xl sm:text-2xl shadow-2xs shrink-0 transition cursor-pointer"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-duck-400 hover:bg-duck-500 flex items-center justify-center overflow-hidden shadow-2xs shrink-0 transition cursor-pointer"
             title="回到旅程管理中心"
-          >🦆</button>
+            aria-label="回到旅程管理中心"
+          >
+            <img src="./travel-duck-logo.svg" alt="旅遊鴨" class="w-full h-full object-contain" onerror="this.replaceWith(document.createTextNode('🦆'))" />
+          </button>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 min-w-0">
               <input
@@ -1125,12 +1129,10 @@
         return `<div class="text-xs text-slate-400">尚未分配</div>`;
       }
       return `
-        <div class="text-xs leading-snug space-y-0.5">
+        <div class="inline-grid grid-cols-[minmax(0,auto)_auto] gap-x-2.5 gap-y-0.5 max-w-full text-xs leading-snug items-baseline">
           ${entries.map(e => `
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
-              <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
-            </div>
+            <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+            <span class="font-bold text-slate-900 tabular-nums text-right shrink-0">$${e.amount.toLocaleString()}</span>
           `).join('')}
         </div>
       `;
@@ -2215,11 +2217,9 @@
                 .filter(e => e.amount > 0);
               const seSplitHtml = seEntries.length === 0
                 ? `<div class="text-xs text-slate-400">尚未分配</div>`
-                : `<div class="text-xs leading-snug space-y-0.5">${seEntries.map(e => `
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
-                      <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
-                    </div>`).join('')}</div>`;
+                : `<div class="inline-grid grid-cols-[minmax(0,auto)_auto] gap-x-2.5 gap-y-0.5 max-w-full text-xs leading-snug items-baseline">${seEntries.map(e => `
+                    <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+                    <span class="font-bold text-slate-900 tabular-nums text-right shrink-0">$${e.amount.toLocaleString()}</span>`).join('')}</div>`;
 
               desktopHtml += `
                 <tr class="bg-duck-50/60 border-b border-duck-100 text-xs">
@@ -2376,11 +2376,9 @@
             .filter(e => e.amount > 0);
           const tSplitHtml = tEntries.length === 0
             ? `<div class="text-xs text-slate-400">尚未分配</div>`
-            : `<div class="text-xs leading-snug space-y-0.5">${tEntries.map(e => `
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
-                  <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
-                </div>`).join('')}</div>`;
+            : `<div class="inline-grid grid-cols-[minmax(0,auto)_auto] gap-x-2.5 gap-y-0.5 max-w-full text-xs leading-snug items-baseline">${tEntries.map(e => `
+                <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+                <span class="font-bold text-slate-900 tabular-nums text-right shrink-0">$${e.amount.toLocaleString()}</span>`).join('')}</div>`;
 
           desktopHtml += `
             <tr class="bg-slate-50 border-l-4 border-l-duck-500 hover:bg-duck-50/60 transition text-sm border-y border-slate-200">
