@@ -6,10 +6,12 @@
   <!-- 安全強化：限制 Referer 洩漏專屬旅程網址 -->
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script、OpenStreetMap Nominatim 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
   <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 統一向量圖示庫：Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -142,7 +144,7 @@
             <!-- 電腦版日期區間與天數列（首頁狀態自動隱藏） -->
             <div id="headerDateMetaBar" class="hidden md:flex flex-wrap items-center gap-2 text-xs text-slate-500 px-1 mt-0.5">
               <span class="inline-flex items-center gap-1">
-                📅
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
                 <input id="startDateInput" type="date" class="bg-transparent hover:bg-duck-100 rounded px-1 py-0.5 outline-none cursor-pointer" />
                 <span>～</span>
                 <input id="endDateInput" type="date" class="bg-transparent hover:bg-duck-100 rounded px-1 py-0.5 outline-none cursor-pointer" />
@@ -162,7 +164,8 @@
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-sm transition shadow-2xs cursor-pointer"
             title="取得專屬共編連結分享給旅伴"
           >
-            <span>🔗 分享連結</span>
+            <i data-lucide="link" class="w-4 h-4"></i>
+            <span>分享連結</span>
           </button>
 
           <!-- 旅伴管理按鈕（首頁自動隱藏） -->
@@ -171,7 +174,8 @@
             onclick="openMemberModal()"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-duck-100 hover:bg-duck-200 text-slate-800 font-medium text-sm transition border border-duck-300 cursor-pointer"
           >
-            <span>👥 旅伴</span>
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>旅伴</span>
             <span id="memberCountBadge" class="bg-duck-500 text-slate-900 font-bold text-xs px-2 py-0.5 rounded-full">0</span>
           </button>
 
@@ -191,8 +195,9 @@
             onclick="confirmClearAllData()"
             class="p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition border border-slate-200 cursor-pointer"
             title="清除所有資料"
+            aria-label="清除所有資料"
           >
-            🗑️
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
 
@@ -201,10 +206,10 @@
           <button
             type="button"
             onclick="toggleMobileHamburgerMenu(event)"
-            class="relative w-10 h-10 rounded-xl bg-duck-100 hover:bg-duck-200 border border-duck-300 text-slate-800 flex items-center justify-center text-lg font-bold shadow-2xs transition cursor-pointer"
+            class="relative w-10 h-10 rounded-xl bg-duck-100 hover:bg-duck-200 border border-duck-300 text-slate-800 flex items-center justify-center shadow-2xs transition cursor-pointer"
             aria-label="開啟功能選單"
           >
-            <span>☰</span>
+            <i data-lucide="menu" class="w-5 h-5"></i>
             <span id="mobileSyncDot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-slate-300 ring-2 ring-white"></span>
           </button>
         </div>
@@ -263,7 +268,7 @@
           onclick="closeMobileHamburgerMenu(); openShareModal();"
           class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold transition cursor-pointer"
         >
-          <span>🔗 分享專屬共編連結</span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="link" class="w-4 h-4"></i><span>分享專屬共編連結</span></span>
           <span class="text-xs font-semibold">免登入共編</span>
         </button>
 
@@ -272,14 +277,14 @@
           onclick="closeMobileHamburgerMenu(); openMemberModal();"
           class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-duck-50 hover:bg-duck-100 border border-duck-200 text-slate-800 font-bold transition cursor-pointer"
         >
-          <span>👥 參與旅伴管理</span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i><span>參與旅伴管理</span></span>
           <span id="mobileMenuMemberCount" class="bg-duck-500 text-slate-900 font-bold text-xs px-2.5 py-0.5 rounded-full">0 人</span>
         </button>
 
         <div
           class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold select-none"
         >
-          <span>☁️ 雲端共編狀態</span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4 text-slate-500"></i><span>雲端共編狀態</span></span>
           <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
             <span id="mobileMenuSyncDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
             <span id="mobileMenuSyncLabel">本機模式</span>
@@ -291,7 +296,7 @@
           onclick="closeMobileHamburgerMenu(); confirmClearAllData();"
           class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 font-bold transition cursor-pointer"
         >
-          <span>🗑️ 清除所有資料</span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="trash-2" class="w-4 h-4"></i><span>清除所有資料</span></span>
           <span class="text-xs font-normal text-rose-400">重設此旅程</span>
         </button>
       </div>
@@ -335,7 +340,7 @@
         aria-label="前往查看預算與結算"
       >
         <div class="flex items-center gap-2 min-w-0 text-sm font-bold">
-          <span aria-hidden="true">💰</span>
+          <i data-lucide="wallet" class="w-4 h-4 text-duck-800 shrink-0" aria-hidden="true"></i>
           <span id="mobileQuickBudgetText" class="truncate">總花費 NT$ 0</span>
         </div>
         <span id="mobileQuickTransferText" class="text-xs font-semibold text-duck-900 shrink-0">查看結算 ↓</span>
@@ -347,44 +352,41 @@
       <section class="lg:col-span-8 space-y-4">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 bg-duck-100/80 border-b border-duck-200 flex items-center justify-between gap-2">
-            <h2 class="font-bold text-base sm:text-lg text-slate-900">🗺️ 行程</h2>
+            <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-2">
+              <i data-lucide="map" class="w-5 h-5 text-duck-800"></i>
+              <span>行程</span>
+            </h2>
             <button
               type="button"
               onclick="openRowModal()"
-              class="px-3.5 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
-            >＋ 新增行程</button>
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增行程</span>
+            </button>
           </div>
 
-          <!-- 桌面版表格（md 以上顯示，提升內距與行距） -->
-          <div class="hidden md:block table-sticky-header overflow-x-auto">
-            <table class="w-full table-fixed text-left border-collapse text-sm leading-relaxed">
-              <thead>
-                <tr class="bg-duck-50 border-b border-duck-200 text-xs font-bold text-slate-700">
-                  <th class="py-3 px-2.5 w-[10%]">日期</th>
-                  <th class="py-3 px-2.5 w-[10%]">預估時間</th>
-                  <th class="py-3 px-2.5 w-[16%]">行程地點</th>
-                  <th class="py-3 px-3 w-[22%]">內容／安排</th>
-                  <th class="py-3 px-2.5 w-[12%] text-right">預算／估價</th>
-                  <th class="py-3 px-2.5 w-[13%]">參與者與分帳</th>
-                  <th class="py-3 px-2.5 w-[10%]">備註／待確認</th>
-                  <th class="py-3 px-1.5 w-[7%] text-center">操作</th>
+          <!-- 桌面版行程與交通表格 -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full min-w-[880px] text-left border-collapse table-sticky-header">
+              <thead class="bg-duck-50 border-b border-duck-200 text-xs font-bold text-slate-600">
+                <tr>
+                  <th class="py-2.5 px-2 w-[76px] whitespace-nowrap">日期</th>
+                  <th class="py-2.5 px-2 w-[92px] whitespace-nowrap">時間</th>
+                  <th class="py-2.5 px-2 w-[150px]">地點</th>
+                  <th class="py-2.5 px-2.5 min-w-[200px]">內容／安排</th>
+                  <th class="py-2.5 px-2 w-[112px] text-right whitespace-nowrap">金額／狀態</th>
+                  <th class="py-2.5 px-2 w-[124px]">分帳明細</th>
+                  <th class="py-2.5 px-2 w-[110px]">備註</th>
+                  <th class="py-2.5 px-1.5 w-[64px] text-center whitespace-nowrap">操作</th>
                 </tr>
               </thead>
-              <tbody id="desktopTableBody" class="divide-y divide-duck-100"></tbody>
+              <tbody id="desktopTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
             </table>
           </div>
 
-          <!-- 手機版卡片列表（md 以下顯示） -->
-          <div id="mobileCardList" class="md:hidden p-3 space-y-2.5 bg-duck-50/40"></div>
-
-          <!-- 底部快速新增列 -->
-          <div class="p-3 bg-duck-50/60 border-t border-duck-100 flex justify-center">
-            <button
-              type="button"
-              onclick="openRowModal()"
-              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white hover:bg-duck-100 border border-duck-300 text-slate-800 font-bold text-xs sm:text-sm transition cursor-pointer"
-            >＋ 新增行程</button>
-          </div>
+          <!-- 手機版行程與交通卡片清單 -->
+          <div id="mobileCardList" class="md:hidden p-3 space-y-3"></div>
         </div>
       </section>
 
@@ -392,73 +394,92 @@
       <aside id="settlementSection" class="lg:col-span-4 lg:sticky lg:top-24">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs p-4 sm:p-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="font-bold text-base sm:text-lg text-slate-900">💰 即時預算與智慧結算</h2>
+            <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-2">
+              <i data-lucide="wallet" class="w-5 h-5 text-duck-800"></i>
+              <span>即時預算與智慧結算</span>
+            </h2>
             <span class="text-[11px] bg-duck-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">即時連動</span>
           </div>
 
-          <!-- 總花費與人均卡片（點擊可展開查看已付款 / 要帶的預算） -->
-          <div class="grid grid-cols-2 gap-2.5 items-start">
-            <button
-              type="button"
-              onclick="toggleBudgetCardDetail('total')"
-              class="text-left bg-duck-100 hover:bg-duck-200/80 rounded-xl p-3 border border-duck-300 transition cursor-pointer w-full"
-              title="點擊展開／收合明細"
-            >
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-xs text-slate-700 font-medium">旅程總花費</span>
-                <span id="summaryTotalArrow" class="text-[10px] text-slate-500 transition-transform">▾</span>
-              </div>
-              <div id="summaryTotalSpent" class="text-lg sm:text-xl font-black text-slate-900 mt-0.5 tabular-nums">NT$ 0</div>
-              <div id="summaryTotalBreakdown" class="hidden mt-2 pt-2 border-t border-duck-300/70 space-y-1 text-[11px]">
-                <div class="flex items-center justify-between gap-1">
+          <!-- 總花費與人均卡片（可點擊展開查看「已付款金額」與「要帶的預算」） -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+            <!-- 旅程總花費 -->
+            <div class="bg-duck-100 border border-duck-300 rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onclick="toggleBudgetCardDetail('total')"
+                class="w-full p-3 text-left flex items-start justify-between gap-2 hover:bg-duck-200/70 transition cursor-pointer"
+                aria-expanded="false"
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-700">旅程總花費</div>
+                  <div id="summaryTotalSpent" class="text-lg font-black text-slate-900 tabular-nums mt-0.5">NT$ 0</div>
+                </div>
+                <i id="summaryTotalArrow" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 shrink-0 mt-1 transition-transform duration-200"></i>
+              </button>
+              <div id="summaryTotalBreakdown" class="hidden px-3 pb-3 pt-2 border-t border-duck-300/70 bg-white/70 space-y-1 text-xs">
+                <div class="flex items-center justify-between gap-2">
                   <span class="text-emerald-700 font-semibold">已付款金額</span>
                   <span id="summaryTotalPaid" class="font-bold text-emerald-700 tabular-nums">NT$ 0</span>
                 </div>
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-amber-900 font-semibold">要帶的預算</span>
-                  <span id="summaryTotalToBring" class="font-bold text-amber-900 tabular-nums">NT$ 0</span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-amber-700 font-semibold">要帶的預算</span>
+                  <span id="summaryTotalToBring" class="font-bold text-amber-700 tabular-nums">NT$ 0</span>
                 </div>
               </div>
-            </button>
-            <button
-              type="button"
-              onclick="toggleBudgetCardDetail('avg')"
-              class="text-left bg-duck-50 hover:bg-duck-100/80 rounded-xl p-3 border border-duck-200 transition cursor-pointer w-full"
-              title="點擊展開／收合明細"
-            >
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-xs text-slate-600 font-medium">每人平均支出</span>
-                <span id="summaryAvgArrow" class="text-[10px] text-slate-400 transition-transform">▾</span>
-              </div>
-              <div id="summaryAvgPerPerson" class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5 tabular-nums">NT$ 0</div>
-              <div id="summaryAvgBreakdown" class="hidden mt-2 pt-2 border-t border-duck-200/80 space-y-1 text-[11px]">
-                <div class="flex items-center justify-between gap-1">
+            </div>
+
+            <!-- 每人平均支出 -->
+            <div class="bg-white border border-duck-200 rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onclick="toggleBudgetCardDetail('avg')"
+                class="w-full p-3 text-left flex items-start justify-between gap-2 hover:bg-duck-50 transition cursor-pointer"
+                aria-expanded="false"
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-700">每人平均支出</div>
+                  <div id="summaryAvgPerPerson" class="text-lg font-black text-slate-900 tabular-nums mt-0.5">NT$ 0</div>
+                </div>
+                <i id="summaryAvgArrow" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0 mt-1 transition-transform duration-200"></i>
+              </button>
+              <div id="summaryAvgBreakdown" class="hidden px-3 pb-3 pt-2 border-t border-duck-100 bg-duck-50/50 space-y-1 text-xs">
+                <div class="flex items-center justify-between gap-2">
                   <span class="text-emerald-700 font-semibold">已付款金額</span>
                   <span id="summaryAvgPaid" class="font-bold text-emerald-700 tabular-nums">NT$ 0</span>
                 </div>
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-amber-900 font-semibold">要帶的預算</span>
-                  <span id="summaryAvgToBring" class="font-bold text-amber-900 tabular-nums">NT$ 0</span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-amber-700 font-semibold">要帶的預算</span>
+                  <span id="summaryAvgToBring" class="font-bold text-amber-700 tabular-nums">NT$ 0</span>
                 </div>
               </div>
-            </button>
+            </div>
           </div>
 
           <!-- 最少筆數智慧結算 -->
           <div class="border-t border-duck-100 pt-3.5 space-y-2.5">
             <div class="flex items-center justify-between">
-              <h3 class="font-bold text-sm text-slate-800">⚡ 最少筆數轉帳結算</h3>
+              <h3 class="font-bold text-sm text-slate-800 inline-flex items-center gap-1.5">
+                <i data-lucide="zap" class="w-4 h-4 text-duck-700"></i>
+                <span>最少筆數轉帳結算</span>
+              </h3>
               <button
                 onclick="copySettlementText()"
-                class="text-xs bg-duck-200 hover:bg-duck-300 text-slate-900 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer"
-              >📋 複製結果</button>
+                class="inline-flex items-center gap-1 text-xs bg-duck-200 hover:bg-duck-300 text-slate-900 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>複製結果</span>
+              </button>
             </div>
             <div id="settlementList" class="space-y-2"></div>
           </div>
 
           <!-- 個人收支淨額明細 -->
           <div class="border-t border-duck-100 pt-3.5 space-y-2">
-            <h3 class="font-bold text-sm text-slate-800">📊 旅伴個人收支明細</h3>
+            <h3 class="font-bold text-sm text-slate-800 inline-flex items-center gap-1.5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-duck-700"></i>
+              <span>旅伴個人收支明細</span>
+            </h3>
             <div id="memberBalanceList" class="divide-y divide-slate-100 text-xs"></div>
           </div>
         </div>
@@ -819,22 +840,36 @@
     const LEGACY_STORAGE_KEY = 'travel_duck_v3_trips';
 
     const TRANSPORT_MODES = [
-      { key: 'plane', label: '飛機', icon: '✈️' },
-      { key: 'transit', label: '公共運輸', icon: '🚆' },
-      { key: 'car', label: '汽車', icon: '🚗' },
-      { key: 'scooter', label: '機車', icon: '🛵' },
-      { key: 'bike', label: '腳踏車', icon: '🚲' },
-      { key: 'walk', label: '走路', icon: '🚶' }
+      { key: 'plane', label: '飛機', icon: '✈️', lucide: 'plane' },
+      { key: 'transit', label: '公共運輸', icon: '🚆', lucide: 'train-front' },
+      { key: 'car', label: '汽車', icon: '🚗', lucide: 'car' },
+      { key: 'scooter', label: '機車', icon: '🛵', lucide: 'bike' },
+      { key: 'bike', label: '腳踏車', icon: '🚲', lucide: 'bike' },
+      { key: 'walk', label: '走路', icon: '🚶', lucide: 'footprints' }
     ];
 
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function renderModeIcon(modeInfo, cls = 'w-4 h-4') {
+      const iconName = (modeInfo && modeInfo.lucide) || 'car';
+      return `<i data-lucide="${iconName}" class="${cls}"></i>`;
+    }
+
     const PAYMENT_STATUSES = [
-      { key: 'estimated', label: '估算額', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200' },
-      { key: 'unpaid', label: '未付款', badgeClass: 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100' },
-      { key: 'paid', label: '已付款', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' }
+      { key: 'estimated', label: '估算額', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300' },
+      { key: 'unpaid', label: '未付款', badgeClass: 'bg-rose-50 text-rose-700 border-rose-300' },
+      { key: 'paid', label: '已付款', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300' }
     ];
 
     function normalizePaymentStatus(status) {
-      return PAYMENT_STATUSES.some(s => s.key === status) ? status : 'estimated';
+      const s = String(status || '').trim().toLowerCase();
+      if (s === 'paid' || s === '已付款') return 'paid';
+      if (s === 'unpaid' || s === '未付款') return 'unpaid';
+      return 'estimated';
     }
 
     function getPaymentStatusInfo(status) {
@@ -1137,6 +1172,7 @@
       }
 
       handleRouteChange();
+      refreshIcons();
     });
 
     window.addEventListener('hashchange', () => {
@@ -2074,6 +2110,7 @@
     function renderAll() {
       if (currentRouteView === 'home') {
         renderHomeLobbyView();
+        refreshIcons();
         return;
       }
       renderHeader();
@@ -2081,6 +2118,7 @@
       renderDateFilterBar();
       renderRowsAndTransits();
       renderSettlementPanel();
+      refreshIcons();
     }
 
     function renderHeader() {
@@ -2345,9 +2383,10 @@
                   href="${escapeHtml(mapUrl)}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 px-1.5 py-1 rounded-lg shrink-0 transition"
+                  class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 p-1 rounded-lg shrink-0 transition inline-flex items-center justify-center"
                   title="在 Google 地圖開啟"
-                >📍</a>
+                  aria-label="在 Google 地圖開啟"
+                ><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
               </div>
             </td>
 
@@ -2390,14 +2429,16 @@
               <div class="flex items-center justify-center gap-0.5">
                 <button
                   onclick="openRowModal('${row.id}')"
-                  class="p-1 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 text-xs transition cursor-pointer"
+                  class="p-1.5 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 transition cursor-pointer inline-flex items-center justify-center"
                   title="編輯行程與分帳"
-                >✏️</button>
+                  aria-label="編輯行程與分帳"
+                ><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                 <button
                   onclick="deleteRow('${row.id}')"
-                  class="p-1 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 text-xs transition cursor-pointer"
+                  class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition cursor-pointer inline-flex items-center justify-center"
                   title="刪除行程"
-                >🗑️</button>
+                  aria-label="刪除行程"
+                ><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
               </div>
             </td>
           </tr>
@@ -2456,7 +2497,7 @@
                       class="truncate cursor-pointer hover:bg-duck-100 rounded px-1 -ml-1 transition flex-1 min-w-0"
                       title="點擊直接修改地點名稱"
                     >${escapeHtml(row.spot || '未命名地點')}</span>
-                    <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs bg-duck-100 hover:bg-duck-300 px-1.5 py-0.5 rounded-md shrink-0 transition" title="在 Google 地圖開啟">📍</a>
+                    <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" class="bg-duck-100 hover:bg-duck-300 text-slate-800 p-1 rounded-md shrink-0 transition inline-flex items-center justify-center" title="在 Google 地圖開啟" aria-label="在 Google 地圖開啟"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
                   </div>
                 </div>
               </div>
@@ -2524,9 +2565,10 @@
                   <button
                     type="button"
                     onclick="autoEstimateTransitTime(event, '${tKey}', '${row.id}', '${nextRow.id}', false)"
-                    class="p-1 rounded-lg bg-duck-100 hover:bg-duck-300 text-duck-900 text-xs shrink-0 transition cursor-pointer"
+                    class="p-1.5 rounded-lg bg-duck-100 hover:bg-duck-300 text-duck-900 shrink-0 transition cursor-pointer inline-flex items-center justify-center"
                     title="自動估算交通時間"
-                  >⚡</button>
+                    aria-label="自動估算交通時間"
+                  ><i data-lucide="zap" class="w-3.5 h-3.5"></i></button>
                 </div>
               </td>
 
@@ -2539,9 +2581,9 @@
                       class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white hover:bg-duck-200 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs transition cursor-pointer max-w-full"
                       title="點擊向右展開選擇交通方式"
                     >
-                      <span class="text-sm">${modeInfo.icon}</span>
+                      ${renderModeIcon(modeInfo, 'w-3.5 h-3.5 text-slate-700 shrink-0')}
                       <span class="truncate">${modeInfo.label}</span>
-                      <span class="text-[10px] text-slate-400">▸</span>
+                      <i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
                     </button>
                     <div
                       id="tmenu_desk_${tKey}"
@@ -2558,7 +2600,7 @@
                           }"
                           title="${m.label}"
                         >
-                          <span class="text-sm">${m.icon}</span>
+                          ${renderModeIcon(m, 'w-3.5 h-3.5')}
                           <span>${m.label}</span>
                         </button>
                       `).join('')}
@@ -2568,9 +2610,10 @@
                     href="${escapeHtml(directionsUrl)}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="text-xs bg-white hover:bg-duck-300 border border-slate-200 text-slate-800 px-1.5 py-1 rounded-lg shrink-0 transition shadow-2xs"
+                    class="bg-white hover:bg-duck-300 border border-slate-200 text-slate-800 p-1.5 rounded-lg shrink-0 transition shadow-2xs inline-flex items-center justify-center"
                     title="在 Google 地圖開啟路線導航"
-                  >🧭</a>
+                    aria-label="在 Google 地圖開啟路線導航"
+                  ><i data-lucide="navigation" class="w-3.5 h-3.5"></i></a>
                 </div>
               </td>
 
@@ -2614,9 +2657,9 @@
                   type="button"
                   onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
                   aria-label="編輯交通資訊與分帳"
-                  class="w-9 h-9 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 text-sm inline-flex items-center justify-center transition cursor-pointer"
+                  class="w-9 h-9 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition cursor-pointer"
                   title="編輯交通方式與分帳"
-                >✏️</button>
+                ><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
               </td>
             </tr>
           `;
@@ -2670,15 +2713,15 @@
                     type="button"
                     onclick="autoEstimateTransitTime(event, '${tKey}', '${row.id}', '${nextRow.id}', false)"
                     aria-label="自動估算交通時間"
-                    class="w-9 h-9 rounded-lg bg-duck-100 border border-duck-300 text-duck-900 inline-flex items-center justify-center text-sm cursor-pointer"
-                  >⚡</button>
+                    class="w-9 h-9 rounded-lg bg-duck-100 border border-duck-300 text-duck-900 inline-flex items-center justify-center cursor-pointer"
+                  ><i data-lucide="zap" class="w-4 h-4"></i></button>
                   <a
                     href="${escapeHtml(directionsUrl)}"
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="開啟 Google 地圖路線導航"
-                    class="w-9 h-9 rounded-lg bg-white border border-slate-300 text-slate-800 inline-flex items-center justify-center text-sm"
-                  >🧭</a>
+                    class="w-9 h-9 rounded-lg bg-white border border-slate-300 text-slate-800 inline-flex items-center justify-center"
+                  ><i data-lucide="navigation" class="w-4 h-4"></i></a>
                 </div>
               </div>
 
@@ -2727,6 +2770,7 @@
 
       tbody.innerHTML = desktopHtml;
       mobileList.innerHTML = mobileHtml;
+      refreshIcons();
     }
 
     // ==================== 拖曳調整順序 ====================
@@ -3564,11 +3608,12 @@
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-duck-50'
             }"
           >
-            <span class="text-lg">${m.icon}</span>
+            ${renderModeIcon(m, 'w-5 h-5')}
             <span>${m.label}</span>
           </button>
         `;
       }).join('');
+      refreshIcons();
     }
 
     function selectTransitMode(modeKey) {
@@ -3805,6 +3850,29 @@
           : '帳目已平衡 ↓';
       }
 
+      const settlementListEl = document.getElementById('settlementList');
+      if (settlementListEl) {
+        if (transfers.length === 0) {
+          settlementListEl.innerHTML = `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-emerald-700 text-center">
+              ✓ 目前無需轉帳，帳目已平衡！
+            </div>
+          `;
+        } else {
+          settlementListEl.innerHTML = transfers.map((t, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-duck-50 border border-duck-200 rounded-xl px-3 py-2 text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-5 h-5 rounded-full bg-duck-300 text-slate-900 font-bold text-[11px] flex items-center justify-center shrink-0">${idx + 1}</span>
+                <span class="font-bold text-slate-800 truncate">${escapeHtml(t.from)}</span>
+                <span class="text-duck-700 font-bold shrink-0">➔</span>
+                <span class="font-bold text-slate-800 truncate">${escapeHtml(t.to)}</span>
+              </div>
+              <span class="font-black text-slate-900 tabular-nums shrink-0">NT$ ${t.amount.toLocaleString()}</span>
+            </div>
+          `).join('');
+        }
+      }
+
       const balanceListEl = document.getElementById('memberBalanceList');
       if (netBalances.length === 0) {
         balanceListEl.innerHTML = `<div class="text-xs text-slate-400">尚未新增旅伴</div>`;
@@ -3949,16 +4017,7 @@
       }
 
       appState.members.push(name);
-      appState.rows.forEach(r => {
-        r.participants = [...(r.participants || []), name];
-        r.shares = buildNormalizedShares(r.amount, r.splitMode, r.participants, appState.members, r.shares);
-      });
-      Object.keys(appState.transits).forEach(k => {
-        const t = appState.transits[k];
-        t.participants = [...(t.participants || []), name];
-        t.shares = buildNormalizedShares(t.amount, t.splitMode, t.participants, appState.members, t.shares);
-      });
-
+      // 保留既有行程與交通的分帳設定，不自動將新旅伴加入舊項目以免打亂原均攤
       input.value = '';
       renderMemberModalList();
       renderAll();
