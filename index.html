@@ -51,66 +51,46 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
-  <!-- 頂部全域資訊列 -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-duck-200 shadow-2xs">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 md:py-3">
-      <div class="flex items-center justify-between gap-2 md:gap-3">
-        <!-- 左側：品牌與旅程切換／主題 -->
-        <div class="flex items-center gap-2.5 md:gap-3 min-w-0 flex-1">
+  <!-- ==================== 頂部共用 Header ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-duck-200 shadow-2xs">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5">
+      <div class="flex items-center justify-between gap-2 sm:gap-3">
+        <!-- 左側品牌區與旅程名稱 -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onclick="navigateToHome()"
-            class="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-duck-500 hover:bg-duck-600 flex items-center justify-center text-xl md:text-2xl shadow-sm shrink-0 select-none transition cursor-pointer"
-            title="回到首頁（所有旅程列表）"
-          >
-            🦆
-          </button>
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-duck-400 hover:bg-duck-500 flex items-center justify-center text-xl sm:text-2xl shadow-2xs shrink-0 transition cursor-pointer"
+            title="回到旅程管理中心"
+          >🦆</button>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 min-w-0">
               <input
                 id="tripTitleInput"
                 type="text"
-                class="font-bold text-base sm:text-lg md:text-xl text-slate-800 bg-transparent hover:bg-duck-100 focus:bg-duck-100 px-1.5 md:px-2 py-0.5 rounded-lg outline-none transition w-full md:w-auto md:min-w-[140px] max-w-md truncate"
-                placeholder="輸入旅程主題..."
-                title="點擊編輯旅程主題"
+                maxlength="15"
+                value="我的新旅程 🦆"
+                class="font-black text-base sm:text-lg text-slate-900 bg-transparent hover:bg-duck-100 focus:bg-white rounded-lg px-1.5 py-0.5 outline-none min-w-0 flex-1 max-w-[260px] transition"
+                title="點擊直接修改旅程名稱（最多 15 字）"
               />
-
-              <!-- 多旅程下拉切換器（僅電腦版於單一旅程頁顯示於標題右側，首頁與手機版隱藏） -->
-              <div id="desktopTripMenuWrap" class="hidden md:inline-block relative shrink-0" data-trip-menu-wrap>
+              <!-- 電腦版多旅程快速切換下拉選單（首頁狀態自動隱藏） -->
+              <div id="desktopTripMenuWrap" class="hidden md:block relative shrink-0" data-trip-menu-wrap>
                 <button
                   type="button"
                   onclick="toggleTripSwitcherMenu(event)"
-                  class="w-7 h-7 rounded-full bg-duck-100 hover:bg-duck-200 border border-duck-300 text-slate-700 inline-flex items-center justify-center text-xs font-bold transition cursor-pointer shadow-2xs"
-                  title="切換或管理多趟旅程"
+                  class="w-7 h-7 rounded-lg hover:bg-duck-100 text-slate-500 hover:text-slate-900 flex items-center justify-center text-xs transition cursor-pointer"
+                  title="切換或管理其他旅程"
                 >▾</button>
-
                 <div
                   id="tripSwitcherDropdown"
-                  class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-72 sm:w-80 bg-white border border-duck-300 rounded-2xl shadow-2xl z-50 overflow-hidden"
+                  class="hidden absolute left-0 top-full mt-1.5 w-80 bg-white border border-duck-300 rounded-2xl shadow-2xl overflow-hidden z-50"
                 >
                   <div class="bg-duck-100 px-3.5 py-2 border-b border-duck-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-800">我的旅程紀錄</span>
-                    <button type="button" onclick="closeTripSwitcherMenu(); navigateToHome();" class="text-[11px] font-bold text-duck-900 hover:underline cursor-pointer">回首頁列表</button>
+                    <span class="text-xs font-bold text-slate-800">📂 我的旅程清單</span>
+                    <button type="button" onclick="closeTripSwitcherMenu(); navigateToHome();" class="text-[11px] font-bold text-duck-900 underline cursor-pointer">回到首頁</button>
                   </div>
                   <div id="tripSwitcherList" class="max-h-60 overflow-y-auto divide-y divide-slate-100">
                     <!-- JS 動態渲染旅程清單 -->
-                  </div>
-                  <div class="p-2 bg-slate-50 border-t border-slate-200 grid grid-cols-3 gap-1.5 text-xs font-bold">
-                    <button
-                      type="button"
-                      onclick="createNewTrip()"
-                      class="py-1.5 px-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 text-center transition cursor-pointer"
-                    >＋ 新旅程</button>
-                    <button
-                      type="button"
-                      onclick="duplicateCurrentTrip()"
-                      class="py-1.5 px-2 rounded-xl bg-white hover:bg-duck-100 border border-slate-200 text-slate-700 text-center transition cursor-pointer"
-                    >📋 複製</button>
-                    <button
-                      type="button"
-                      onclick="confirmDeleteCurrentTrip()"
-                      class="py-1.5 px-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 text-center transition cursor-pointer"
-                    >🗑️ 刪除</button>
                   </div>
                 </div>
               </div>
@@ -356,16 +336,52 @@
             <span class="text-[11px] bg-duck-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">即時連動</span>
           </div>
 
-          <!-- 總花費與人均卡片 -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-duck-100 rounded-xl p-3 border border-duck-300">
-              <div class="text-xs text-slate-700 font-medium">旅程總花費</div>
+          <!-- 總花費與人均卡片（點擊可展開查看已付款 / 要帶的預算） -->
+          <div class="grid grid-cols-2 gap-2.5 items-start">
+            <button
+              type="button"
+              onclick="toggleBudgetCardDetail('total')"
+              class="text-left bg-duck-100 hover:bg-duck-200/80 rounded-xl p-3 border border-duck-300 transition cursor-pointer w-full"
+              title="點擊展開／收合明細"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs text-slate-700 font-medium">旅程總花費</span>
+                <span id="summaryTotalArrow" class="text-[10px] text-slate-500 transition-transform">▾</span>
+              </div>
               <div id="summaryTotalSpent" class="text-lg sm:text-xl font-black text-slate-900 mt-0.5 tabular-nums">NT$ 0</div>
-            </div>
-            <div class="bg-duck-50 rounded-xl p-3 border border-duck-200">
-              <div class="text-xs text-slate-600 font-medium">每人平均支出</div>
+              <div id="summaryTotalBreakdown" class="hidden mt-2 pt-2 border-t border-duck-300/70 space-y-1 text-[11px]">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-emerald-700 font-semibold">已付款金額</span>
+                  <span id="summaryTotalPaid" class="font-bold text-emerald-700 tabular-nums">NT$ 0</span>
+                </div>
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-amber-900 font-semibold">要帶的預算</span>
+                  <span id="summaryTotalToBring" class="font-bold text-amber-900 tabular-nums">NT$ 0</span>
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onclick="toggleBudgetCardDetail('avg')"
+              class="text-left bg-duck-50 hover:bg-duck-100/80 rounded-xl p-3 border border-duck-200 transition cursor-pointer w-full"
+              title="點擊展開／收合明細"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs text-slate-600 font-medium">每人平均支出</span>
+                <span id="summaryAvgArrow" class="text-[10px] text-slate-400 transition-transform">▾</span>
+              </div>
               <div id="summaryAvgPerPerson" class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5 tabular-nums">NT$ 0</div>
-            </div>
+              <div id="summaryAvgBreakdown" class="hidden mt-2 pt-2 border-t border-duck-200/80 space-y-1 text-[11px]">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-emerald-700 font-semibold">已付款金額</span>
+                  <span id="summaryAvgPaid" class="font-bold text-emerald-700 tabular-nums">NT$ 0</span>
+                </div>
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-amber-900 font-semibold">要帶的預算</span>
+                  <span id="summaryAvgToBring" class="font-bold text-amber-900 tabular-nums">NT$ 0</span>
+                </div>
+              </div>
+            </button>
           </div>
 
           <!-- 最少筆數智慧結算 -->
@@ -445,10 +461,18 @@
 
         <!-- 預算與分帳區塊 -->
         <div class="bg-duck-50 rounded-2xl p-3.5 border border-duck-200 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">預算／花費金額 (NT$)</label>
               <input id="fAmount" type="number" min="0" step="1" value="0" oninput="onAmountOrModeChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold focus:border-duck-600 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">付款狀態</label>
+              <select id="fPaymentStatus" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:border-duck-600 outline-none">
+                <option value="estimated">估算額</option>
+                <option value="unpaid">未付款</option>
+                <option value="paid">已付款</option>
+              </select>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">先墊付的人</label>
@@ -531,10 +555,18 @@
 
         <!-- 交通預算與分帳區塊 -->
         <div class="bg-duck-50 rounded-2xl p-3.5 border border-duck-200 space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">交通費用 (NT$)</label>
               <input id="tAmount" type="number" min="0" step="1" value="0" oninput="setTransitSplitMode(currentTransitSplitMode)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold focus:border-duck-600 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">付款狀態</label>
+              <select id="tPaymentStatus" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:border-duck-600 outline-none">
+                <option value="estimated">估算額</option>
+                <option value="unpaid">未付款</option>
+                <option value="paid">已付款</option>
+              </select>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">先墊付的人</label>
@@ -708,6 +740,52 @@
       { key: 'bike', label: '腳踏車', icon: '🚲' },
       { key: 'walk', label: '走路', icon: '🚶' }
     ];
+
+    const PAYMENT_STATUSES = [
+      { key: 'estimated', label: '估算額', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200' },
+      { key: 'unpaid', label: '未付款', badgeClass: 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100' },
+      { key: 'paid', label: '已付款', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' }
+    ];
+
+    function normalizePaymentStatus(status) {
+      return PAYMENT_STATUSES.some(s => s.key === status) ? status : 'estimated';
+    }
+
+    function getPaymentStatusInfo(status) {
+      const key = normalizePaymentStatus(status);
+      return PAYMENT_STATUSES.find(s => s.key === key) || PAYMENT_STATUSES[0];
+    }
+
+    function renderPaymentStatusBadge(status, clickHandlerJs) {
+      const info = getPaymentStatusInfo(status);
+      return `<button type="button" onclick="${clickHandlerJs}" class="inline-flex items-center px-1.5 py-0.5 rounded-full border text-[10px] font-bold transition cursor-pointer ${info.badgeClass}" title="點擊快速切換付款狀態（估算額 / 未付款 / 已付款）">${info.label}</button>`;
+    }
+
+    function cycleRowPaymentStatus(e, rowId) {
+      if (e) e.stopPropagation();
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row) return;
+      const curIdx = PAYMENT_STATUSES.findIndex(s => s.key === normalizePaymentStatus(row.paymentStatus));
+      const next = PAYMENT_STATUSES[(curIdx + 1) % PAYMENT_STATUSES.length];
+      row.paymentStatus = next.key;
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast(`已將付款狀態切換為「${next.label}」`);
+    }
+
+    function cycleTransitPaymentStatus(e, transitKey) {
+      if (e) e.stopPropagation();
+      const tData = getTransitData(transitKey);
+      const curIdx = PAYMENT_STATUSES.findIndex(s => s.key === normalizePaymentStatus(tData.paymentStatus));
+      const next = PAYMENT_STATUSES[(curIdx + 1) % PAYMENT_STATUSES.length];
+      tData.paymentStatus = next.key;
+      appState.transits[transitKey] = tData;
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast(`已將交通付款狀態切換為「${next.label}」`);
+    }
 
     function generateNanoId(size = 12) {
       const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-';
@@ -1142,6 +1220,7 @@
           content: r.content || '',
           note: r.note || '',
           amount,
+          paymentStatus: normalizePaymentStatus(r.paymentStatus),
           payer,
           splitMode,
           participants,
@@ -1170,6 +1249,7 @@
             content: t.content || '',
             note: t.note || '',
             amount,
+            paymentStatus: normalizePaymentStatus(t.paymentStatus),
             payer,
             splitMode,
             participants,
@@ -1886,6 +1966,7 @@
           content: existing.content || '',
           note: existing.note || '',
           amount: Number(existing.amount) || 0,
+          paymentStatus: normalizePaymentStatus(existing.paymentStatus),
           payer: appState.members.includes(existing.payer) ? existing.payer : defaultPayer,
           splitMode: existing.splitMode === 'custom' ? 'custom' : 'equal',
           participants: Array.isArray(existing.participants)
@@ -1900,6 +1981,7 @@
         content: '',
         note: '',
         amount: 0,
+        paymentStatus: 'estimated',
         payer: defaultPayer,
         splitMode: 'equal',
         participants: [...appState.members],
@@ -2106,11 +2188,14 @@
             </td>
 
             <td class="py-3 px-2 align-top text-right">
-              <div
-                onclick="startInlineEdit(this, '${row.id}', 'amount')"
-                class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums inline-block transition"
-                title="點擊直接修改金額"
-              >${amtFormatted}</div>
+              <div class="flex flex-col items-end gap-1">
+                <div
+                  onclick="startInlineEdit(this, '${row.id}', 'amount')"
+                  class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums inline-block transition"
+                  title="點擊直接修改金額"
+                >${amtFormatted}</div>
+                ${renderPaymentStatusBadge(row.paymentStatus, `cycleRowPaymentStatus(event, '${row.id}')`)}
+              </div>
             </td>
 
             <td
@@ -2204,11 +2289,14 @@
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <div
-                  onclick="startInlineEdit(this, '${row.id}', 'amount')"
-                  class="font-bold text-slate-900 text-sm cursor-pointer hover:bg-duck-100 rounded px-1 -mr-1 transition"
-                  title="點擊直接修改金額"
-                >${amtFormatted}</div>
+                <div class="flex items-center justify-end gap-1.5">
+                  ${renderPaymentStatusBadge(row.paymentStatus, `cycleRowPaymentStatus(event, '${row.id}')`)}
+                  <div
+                    onclick="startInlineEdit(this, '${row.id}', 'amount')"
+                    class="font-bold text-slate-900 text-sm cursor-pointer hover:bg-duck-100 rounded px-1 -mr-1 transition"
+                    title="點擊直接修改金額"
+                  >${amtFormatted}</div>
+                </div>
                 <div class="flex items-center justify-end gap-1 mt-1">
                   <button onclick="openRowModal('${row.id}')" class="px-2 py-0.5 rounded bg-duck-100 text-xs font-semibold text-slate-800">編輯</button>
                   <button onclick="deleteRow('${row.id}')" class="px-2 py-0.5 rounded bg-rose-50 text-xs font-semibold text-rose-600">刪除</button>
@@ -2323,11 +2411,14 @@
               </td>
 
               <td class="py-2.5 px-2 align-middle text-right">
-                <div
-                  onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
-                  class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums transition inline-block"
-                  title="點擊直接修改交通費用"
-                >${tAmtFormatted}</div>
+                <div class="flex flex-col items-end gap-1">
+                  <div
+                    onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
+                    class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums transition inline-block"
+                    title="點擊直接修改交通費用"
+                  >${tAmtFormatted}</div>
+                  ${renderPaymentStatusBadge(tData.paymentStatus, `cycleTransitPaymentStatus(event, '${tKey}')`)}
+                </div>
               </td>
 
               <td
@@ -2428,11 +2519,14 @@
               </div>
 
               <div class="text-right shrink-0">
-                <div
-                  onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
-                  class="font-bold text-slate-900 text-sm cursor-pointer hover:bg-duck-100 rounded px-1 -mr-1 transition"
-                  title="點擊直接修改交通費用"
-                >${tAmtFormatted}</div>
+                <div class="flex items-center justify-end gap-1.5">
+                  ${renderPaymentStatusBadge(tData.paymentStatus, `cycleTransitPaymentStatus(event, '${tKey}')`)}
+                  <div
+                    onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
+                    class="font-bold text-slate-900 text-sm cursor-pointer hover:bg-duck-100 rounded px-1 -mr-1 transition"
+                    title="點擊直接修改交通費用"
+                  >${tAmtFormatted}</div>
+                </div>
                 <div class="mt-1">
                   <button
                     onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
@@ -2908,6 +3002,7 @@
       document.getElementById('fContent').value = existing ? (existing.content || '') : '';
       document.getElementById('fNote').value = existing ? (existing.note || '') : '';
       document.getElementById('fAmount').value = existing ? (Number(existing.amount) || 0) : 0;
+      document.getElementById('fPaymentStatus').value = existing ? normalizePaymentStatus(existing.paymentStatus) : 'estimated';
 
       const payerSelect = document.getElementById('fPayer');
       const defaultPayer = existing && appState.members.includes(existing.payer)
@@ -3103,6 +3198,7 @@
       const content = document.getElementById('fContent').value.trim();
       const note = document.getElementById('fNote').value.trim();
       const total = Math.max(0, Math.round(Number(document.getElementById('fAmount').value) || 0));
+      const paymentStatus = normalizePaymentStatus(document.getElementById('fPaymentStatus').value);
       const payer = document.getElementById('fPayer').value || appState.members[0];
       const participants = getCheckedParticipants('f_part_');
 
@@ -3135,6 +3231,7 @@
             content,
             note,
             amount: total,
+            paymentStatus,
             payer,
             splitMode: currentSplitMode,
             participants,
@@ -3151,6 +3248,7 @@
           content,
           note,
           amount: total,
+          paymentStatus,
           payer,
           splitMode: currentSplitMode,
           participants,
@@ -3213,6 +3311,7 @@
       document.getElementById('tContent').value = tData.content || '';
       document.getElementById('tNote').value = tData.note || '';
       document.getElementById('tAmount').value = Number(tData.amount) || 0;
+      document.getElementById('tPaymentStatus').value = normalizePaymentStatus(tData.paymentStatus);
 
       currentTransitModeKey = tData.mode || 'car';
       renderTransitModeSelector();
@@ -3341,6 +3440,7 @@
       const content = document.getElementById('tContent').value.trim();
       const note = document.getElementById('tNote').value.trim();
       const total = Math.max(0, Math.round(Number(document.getElementById('tAmount').value) || 0));
+      const paymentStatus = normalizePaymentStatus(document.getElementById('tPaymentStatus').value);
       const payer = document.getElementById('tPayer').value || appState.members[0];
       const participants = getCheckedParticipants('t_part_');
 
@@ -3362,6 +3462,7 @@
         content,
         note,
         amount: total,
+        paymentStatus,
         payer,
         splitMode: currentTransitSplitMode,
         participants,
@@ -3376,6 +3477,18 @@
     }
 
     // ==================== 即時預算與最少筆數結算 ====================
+    function toggleBudgetCardDetail(type) {
+      const isTotal = type === 'total';
+      const detailEl = document.getElementById(isTotal ? 'summaryTotalBreakdown' : 'summaryAvgBreakdown');
+      const arrowEl = document.getElementById(isTotal ? 'summaryTotalArrow' : 'summaryAvgArrow');
+      if (!detailEl) return;
+      const isHidden = detailEl.classList.contains('hidden');
+      detailEl.classList.toggle('hidden', !isHidden);
+      if (arrowEl) {
+        arrowEl.classList.toggle('rotate-180', isHidden);
+      }
+    }
+
     function renderSettlementPanel() {
       const paidMap = {};
       const owedMap = {};
@@ -3385,11 +3498,21 @@
       });
 
       let totalSpent = 0;
+      let totalPaidStatusAmt = 0;
+      let totalToBringAmt = 0;
 
       const accumulateItem = (item) => {
         const amt = Number(item.amount) || 0;
         if (amt <= 0) return;
         totalSpent += amt;
+
+        const pStatus = normalizePaymentStatus(item.paymentStatus);
+        if (pStatus === 'paid') {
+          totalPaidStatusAmt += amt;
+        } else {
+          // 未付款 (unpaid) + 估算額 (estimated)
+          totalToBringAmt += amt;
+        }
 
         if (item.payer && paidMap[item.payer] !== undefined) {
           paidMap[item.payer] += amt;
@@ -3423,9 +3546,15 @@
 
       const memberCount = appState.members.length;
       const avgPerPerson = memberCount > 0 ? Math.round(totalSpent / memberCount) : 0;
+      const avgPaidStatusAmt = memberCount > 0 ? Math.round(totalPaidStatusAmt / memberCount) : 0;
+      const avgToBringAmt = memberCount > 0 ? Math.round(totalToBringAmt / memberCount) : 0;
 
       document.getElementById('summaryTotalSpent').textContent = `NT$ ${totalSpent.toLocaleString()}`;
       document.getElementById('summaryAvgPerPerson').textContent = `NT$ ${avgPerPerson.toLocaleString()}`;
+      document.getElementById('summaryTotalPaid').textContent = `NT$ ${totalPaidStatusAmt.toLocaleString()}`;
+      document.getElementById('summaryTotalToBring').textContent = `NT$ ${totalToBringAmt.toLocaleString()}`;
+      document.getElementById('summaryAvgPaid').textContent = `NT$ ${avgPaidStatusAmt.toLocaleString()}`;
+      document.getElementById('summaryAvgToBring').textContent = `NT$ ${avgToBringAmt.toLocaleString()}`;
 
       const netBalances = appState.members.map(m => ({
         name: m,
