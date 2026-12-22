@@ -7,8 +7,8 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- 安全強化：基礎 CSP（保留 Tailwind CDN、Google Fonts、Google Apps Script、OpenStreetMap Nominatim 連線；註：GitHub Pages 無法透過 meta 設定 frame-ancestors） -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
-  <link rel="icon" type="image/svg+xml" href="./travel-duck-logo.svg" />
+  <title>旅遊鴨｜旅遊規劃與預算分帳工具</title>
+  <link rel="icon" type="image/svg+xml" href="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" />
   <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -106,11 +106,11 @@
           <button
             type="button"
             onclick="navigateToHome()"
-            class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-duck-400 hover:bg-duck-500 flex items-center justify-center overflow-hidden shadow-2xs shrink-0 transition cursor-pointer"
+            class="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 transition hover:scale-105 cursor-pointer"
             title="回到旅程管理中心"
             aria-label="回到旅程管理中心"
           >
-            <img src="./travel-duck-logo.svg" alt="旅遊鴨" class="w-full h-full object-contain" onerror="this.replaceWith(document.createTextNode('🦆'))" />
+            <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-full h-full object-contain" />
           </button>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -118,7 +118,7 @@
                 id="tripTitleInput"
                 type="text"
                 maxlength="15"
-                value="我的新旅程 🦆"
+                value="我的新旅程"
                 class="font-black text-base sm:text-lg text-slate-900 bg-transparent hover:bg-duck-100 focus:bg-white rounded-lg px-1.5 py-0.5 outline-none min-w-0 flex-1 max-w-[260px] transition"
                 title="點擊直接修改旅程名稱（最多 15 字）"
               />
@@ -935,7 +935,7 @@
   <!-- 輕量提示吐司 (Toast Message Box，取代 alert) -->
   <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
     <div id="toastMsg" class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
-      <span>🦆</span>
+      <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-5 h-5 object-contain shrink-0" />
       <span id="toastText">已儲存</span>
       <button id="toastUndoBtn" type="button" onclick="executeToastUndo()" class="hidden ml-1 px-2.5 py-0.5 rounded-full bg-duck-500 text-slate-900 text-xs font-bold cursor-pointer">復原</button>
     </div>
@@ -1247,12 +1247,12 @@
       return `${y}-${m}-${day}`;
     }
 
-    function createCleanState(title = '我的新旅程 🦆', customId = '', isLocalDraft = false) {
+    function createCleanState(title = '我的新旅程', customId = '', isLocalDraft = false) {
       const id = sanitizeId(customId) || generateNanoId(12);
       const today = getTodayStr();
       return {
         id,
-        title: title || '我的新旅程 🦆',
+        title: title || '我的新旅程',
         updatedAt: Date.now(),
         startDate: today,
         endDate: today,
@@ -1466,7 +1466,7 @@
         })) : [];
       return {
         id: sanitizeId(s.id) || generateNanoId(12),
-        title: String(s.title || '我的新旅程 🦆'),
+        title: String(s.title || '我的新旅程'),
         updatedAt: Number(s.updatedAt) || Date.now(),
         startDate: sanitizeDate(s.startDate) || getTodayStr(),
         endDate: sanitizeDate(s.endDate) || sanitizeDate(s.startDate) || getTodayStr(),
@@ -1552,7 +1552,7 @@
       if (titleInput) {
         titleInput.addEventListener('change', () => {
           if (!appState || currentRouteView !== 'schedule') return;
-          appState.title = titleInput.value.trim() || '我的新旅程 🦆';
+          appState.title = titleInput.value.trim() || '我的新旅程';
           renderHeader();
           persistData();
         });
@@ -1700,7 +1700,7 @@
           }
         } else {
           if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
-            appState.title = '我的新旅程 🦆';
+            appState.title = '我的新旅程';
             appState._isLocalDraft = true;
             renderHeader();
           }
@@ -1709,7 +1709,7 @@
       } catch (err) {
         console.warn('從雲端讀取旅程失敗：', err);
         if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
-          appState.title = '我的新旅程 🦆';
+          appState.title = '我的新旅程';
           renderHeader();
         }
         updateSyncIndicator('error', '雲端連線失敗');
@@ -1724,7 +1724,7 @@
         if (historyIndex.length > 0) {
           navigateToHome();
         } else {
-          const firstTrip = createCleanState('我的新旅程 🦆', '', true);
+          const firstTrip = createCleanState('我的新旅程', '', true);
           schedulesMap[firstTrip.id] = firstTrip;
           recordScheduleInHistory(firstTrip);
           saveAllLocalCaches();
@@ -1769,7 +1769,7 @@
       if (gasUrl) {
         await pullScheduleByIdFromSheet(targetId, true);
       } else if (appState.title === '載入中旅程...') {
-        appState.title = '我的新旅程 🦆';
+        appState.title = '我的新旅程';
         renderHeader();
       }
     }
@@ -1828,7 +1828,7 @@
       if (sorted.length === 0) {
         gridEl.innerHTML = `
           <div class="sm:col-span-2 bg-white rounded-3xl border border-duck-200 p-10 text-center space-y-3">
-            <div class="text-4xl">🦆</div>
+            <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-16 h-16 mx-auto object-contain" />
             <div class="font-bold text-slate-700 text-base">尚未建立或開啟過任何旅程</div>
             <p class="text-xs text-slate-400">點擊上方「＋ 建立新旅程」，系統會自動為你產生專屬共編網址！</p>
           </div>
@@ -2025,7 +2025,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" class="py-14 px-6 text-center text-slate-400">
-              <div class="text-4xl mb-2">🦆</div>
+              <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-16 h-16 mx-auto mb-2 object-contain" />
               <div class="font-bold text-slate-600 text-base">目前還沒有任何行程地點</div>
               <div class="text-xs mt-1">點擊右上角或下方的「＋ 新增行程」開始規劃你的旅程吧！</div>
             </td>
@@ -2033,7 +2033,7 @@
         `;
         mobileList.innerHTML = `
           <div class="bg-white rounded-2xl border border-duck-200 p-8 text-center text-slate-400">
-            <div class="text-4xl mb-2">🦆</div>
+            <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-16 h-16 mx-auto mb-2 object-contain" />
             <div class="font-bold text-slate-600 text-base">目前還沒有任何行程地點</div>
             <div class="text-xs mt-1">點擊「＋ 新增行程」開始規劃你的旅程吧！</div>
           </div>
@@ -3342,7 +3342,7 @@
       renderRowsAndTransits();
       renderSettlementPanel();
       persistData();
-      showToast(editId ? '已更新行程與分帳 ✅' : '已新增行程地點 🦆');
+      showToast(editId ? '已更新行程與分帳 ✅' : '已新增行程地點 ✅');
     }
 
     function deleteRow(rowId) {
@@ -3738,7 +3738,7 @@
       const totalEl = document.getElementById('summaryTotalSpent');
       const totalText = totalEl ? totalEl.textContent : 'NT$ 0';
       const lines = [
-        `🦆 ${appState ? appState.title : '旅程'} 結算`,
+        `【${appState ? appState.title : '旅程'}】結算`,
         `總花費：${totalText}`,
         ...(transfers.length === 0
           ? ['目前帳目已平衡，無需轉帳']
@@ -4154,7 +4154,7 @@
       renderRowsAndTransits();
       renderSettlementPanel();
       persistData();
-      showToast(subId ? '已更新小記帳 ✅' : '已新增小記帳 🦆');
+      showToast(subId ? '已更新小記帳 ✅' : '已新增小記帳 ✅');
     }
 
     function deleteSubExpense(rowId, subId) {
@@ -4338,12 +4338,12 @@
 
     // ==================== 多旅程管理（建立、複製、刪除） ====================
     function createNewTrip() {
-      const newTrip = createCleanState('我的新旅程 🦆', '', true);
+      const newTrip = createCleanState('我的新旅程', '', true);
       schedulesMap[newTrip.id] = newTrip;
       recordScheduleInHistory(newTrip);
       saveAllLocalCaches();
       navigateToSchedule(newTrip.id);
-      showToast('已建立新旅程草稿 🦆');
+      showToast('已建立新旅程草稿 ✨');
     }
 
     function duplicateTripById(sourceId) {
