@@ -10,7 +10,6 @@
   <title>旅遊鴨 🦆｜旅遊規劃與預算分帳工具</title>
   <!-- 註：cdn.tailwindcss.com 為動態更新的 Play CDN，不適合硬寫固定 sha384 SRI；若要徹底消除 Observatory 的 SRI -5，建議改用本機編譯靜態 CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 統一向量圖示庫：Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,7 +149,6 @@
                 <input id="endDateInput" type="date" class="bg-transparent hover:bg-duck-100 rounded px-1 py-0.5 outline-none cursor-pointer" />
               </span>
               <span id="tripDaysBadge" class="bg-duck-200 text-slate-800 font-semibold px-2 py-0.5 rounded-full"></span>
-              <span id="headerScheduleIdBadge" class="font-mono text-[11px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full"></span>
             </div>
           </div>
         </div>
@@ -206,7 +204,7 @@
           <button
             type="button"
             onclick="toggleMobileHamburgerMenu(event)"
-            class="relative w-10 h-10 rounded-xl bg-duck-100 hover:bg-duck-200 border border-duck-300 text-slate-800 flex items-center justify-center shadow-2xs transition cursor-pointer"
+            class="relative w-10 h-10 rounded-xl bg-duck-100 hover:bg-duck-200 border border-duck-300 text-slate-800 flex items-center justify-center text-lg font-bold shadow-2xs transition cursor-pointer"
             aria-label="開啟功能選單"
           >
             <i data-lucide="menu" class="w-5 h-5"></i>
@@ -319,10 +317,30 @@
       </div>
     </div>
 
+    <!-- 旅程碼搜尋框 -->
+    <form onsubmit="handleSearchScheduleByCode(event)" class="bg-white rounded-2xl border border-duck-200 p-3.5 sm:p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+      <div class="relative flex-1 min-w-0">
+        <input
+          id="homeScheduleCodeInput"
+          type="text"
+          autocomplete="off"
+          placeholder="輸入旅程碼（例如：Ab12Cd34Ef56）或貼上專屬連結"
+          class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-duck-50/40 focus:bg-white px-3.5 py-2 text-sm font-mono text-slate-900 focus:border-duck-600 outline-none transition"
+        />
+      </div>
+      <button
+        type="submit"
+        class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-2xs transition cursor-pointer shrink-0"
+      >搜尋跳轉</button>
+    </form>
+
     <!-- 本地紀錄清單 -->
     <div class="space-y-3">
       <div class="flex items-center justify-between px-1">
-        <h2 class="font-bold text-base text-slate-800">📂 最近開啟與建立的旅程</h2>
+        <h2 class="font-bold text-base text-slate-800 inline-flex items-center gap-1.5">
+          <i data-lucide="folder-open" class="w-4 h-4 text-duck-800"></i>
+          <span>最近開啟與建立的旅程</span>
+        </h2>
         <span id="homeHistoryCount" class="text-xs text-slate-400">共 0 份旅程</span>
       </div>
       <div id="homeHistoryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
@@ -340,7 +358,7 @@
         aria-label="前往查看預算與結算"
       >
         <div class="flex items-center gap-2 min-w-0 text-sm font-bold">
-          <i data-lucide="wallet" class="w-4 h-4 text-duck-800 shrink-0" aria-hidden="true"></i>
+          <i data-lucide="wallet" class="w-4 h-4 text-duck-800 shrink-0"></i>
           <span id="mobileQuickBudgetText" class="truncate">總花費 NT$ 0</span>
         </div>
         <span id="mobileQuickTransferText" class="text-xs font-semibold text-duck-900 shrink-0">查看結算 ↓</span>
@@ -394,10 +412,7 @@
       <aside id="settlementSection" class="lg:col-span-4 lg:sticky lg:top-24">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs p-4 sm:p-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-2">
-              <i data-lucide="wallet" class="w-5 h-5 text-duck-800"></i>
-              <span>即時預算與智慧結算</span>
-            </h2>
+            <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-1.5"><i data-lucide="wallet" class="w-5 h-5 text-duck-800"></i>即時預算與智慧結算</h2>
             <span class="text-[11px] bg-duck-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">即時連動</span>
           </div>
 
@@ -840,13 +855,17 @@
     const LEGACY_STORAGE_KEY = 'travel_duck_v3_trips';
 
     const TRANSPORT_MODES = [
-      { key: 'plane', label: '飛機', icon: '✈️', lucide: 'plane' },
-      { key: 'transit', label: '公共運輸', icon: '🚆', lucide: 'train-front' },
-      { key: 'car', label: '汽車', icon: '🚗', lucide: 'car' },
-      { key: 'scooter', label: '機車', icon: '🛵', lucide: 'bike' },
-      { key: 'bike', label: '腳踏車', icon: '🚲', lucide: 'bike' },
-      { key: 'walk', label: '走路', icon: '🚶', lucide: 'footprints' }
+      { key: 'plane', label: '飛機', icon: 'plane' },
+      { key: 'transit', label: '公共運輸', icon: 'train-front' },
+      { key: 'car', label: '汽車', icon: 'car' },
+      { key: 'scooter', label: '機車', icon: 'motorbike' },
+      { key: 'bike', label: '腳踏車', icon: 'bike' },
+      { key: 'walk', label: '走路', icon: 'footprints' }
     ];
+
+    function renderIcon(name, className = 'w-4 h-4') {
+      return `<i data-lucide="${escapeHtml(name)}" class="${className}"></i>`;
+    }
 
     function refreshIcons() {
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -1029,10 +1048,11 @@
     }
 
     function createCleanState(title = '我的新旅程 🦆', customId = '', isLocalDraft = false) {
+      const id = sanitizeId(customId) || generateNanoId(12);
       const today = getTodayStr();
       return {
-        id: sanitizeId(customId) || generateNanoId(12),
-        title,
+        id,
+        title: title || '我的新旅程 🦆',
         updatedAt: Date.now(),
         startDate: today,
         endDate: today,
@@ -1044,18 +1064,51 @@
     }
 
     function parseHashRoute() {
-      const rawHash = String(window.location.hash || '').trim();
-      if (!rawHash || rawHash === '#') {
-        return { view: 'root' };
+      const hash = String(window.location.hash || '').trim();
+      if (!hash || hash === '#') {
+        return { view: 'root', scheduleId: '' };
       }
-      if (rawHash === '#/' || rawHash === '#/home') {
-        return { view: 'home' };
+      if (hash === '#/' || hash === '#/home') {
+        return { view: 'home', scheduleId: '' };
       }
-      const match = rawHash.match(/^#\/schedules\/([A-Za-z0-9_-]+)$/);
+      const match = hash.match(/^#\/schedules\/([A-Za-z0-9_-]+)/);
       if (match && match[1]) {
-        return { view: 'schedule', scheduleId: sanitizeId(match[1]) };
+        const safeId = sanitizeId(match[1]);
+        if (safeId) return { view: 'schedule', scheduleId: safeId };
       }
-      return { view: 'home' };
+      return { view: 'home', scheduleId: '' };
+    }
+
+    function handleSearchScheduleByCode(e) {
+      e.preventDefault();
+      const input = document.getElementById('homeScheduleCodeInput');
+      if (!input) return;
+      let raw = String(input.value || '').trim();
+      if (!raw) {
+        showToast('請先輸入旅程碼或專屬連結');
+        input.focus();
+        return;
+      }
+
+      // 支援直接貼上完整分享連結（擷取 #/schedules/:id）
+      const urlMatch = raw.match(/#\/schedules\/([A-Za-z0-9_-]+)/);
+      if (urlMatch && urlMatch[1]) {
+        raw = urlMatch[1];
+      } else {
+        // 移除使用者可能誤輸入的開頭 #
+        raw = raw.replace(/^#+/, '');
+      }
+
+      const code = sanitizeId(raw);
+      if (!code) {
+        showToast('旅程碼格式不正確，僅支援英數字、底線與連字號');
+        input.focus();
+        return;
+      }
+
+      input.value = '';
+      showToast(`正在前往旅程 #${code}...`);
+      navigateToSchedule(code);
     }
 
     function navigateToSchedule(scheduleId, replace = false) {
@@ -1160,6 +1213,164 @@
       }
     }
 
+    function getGasUrl() {
+      return (typeof DEVELOPER_GAS_URL === 'string' && DEVELOPER_GAS_URL.trim()) ? DEVELOPER_GAS_URL.trim() : '';
+    }
+
+    function updateSyncIndicator(state, text) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      const mobDot = document.getElementById('mobileSyncDot');
+      const mobMenuDot = document.getElementById('mobileMenuSyncDot');
+      const mobMenuLabel = document.getElementById('mobileMenuSyncLabel');
+      const colorCls = state === 'syncing'
+        ? 'bg-amber-400 animate-pulse'
+        : (state === 'ok' ? 'bg-emerald-500' : (state === 'error' ? 'bg-rose-500' : 'bg-slate-300'));
+      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${colorCls}`;
+      if (mobDot) mobDot.className = `absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white ${colorCls}`;
+      if (mobMenuDot) mobMenuDot.className = `w-2 h-2 rounded-full ${colorCls}`;
+      if (label && text) label.textContent = text;
+      if (mobMenuLabel && text) mobMenuLabel.textContent = text;
+    }
+
+    function sortRowsByDatePreservingOrder() {
+      if (!appState || !Array.isArray(appState.rows)) return;
+      appState.rows = appState.rows
+        .map((row, idx) => ({ row, idx }))
+        .sort((a, b) => {
+          const da = a.row.date || '9999-12-31';
+          const db = b.row.date || '9999-12-31';
+          if (da !== db) return da < db ? -1 : 1;
+          return a.idx - b.idx;
+        })
+        .map(item => item.row);
+    }
+
+    function normalizeState(raw) {
+      const s = raw && typeof raw === 'object' ? raw : {};
+      const members = Array.isArray(s.members) && s.members.length > 0 ? s.members : ['我'];
+      const rows = Array.isArray(s.rows) ? s.rows.map(r => ({
+        ...r,
+        paymentStatus: normalizePaymentStatus(r.paymentStatus)
+      })) : [];
+      const transits = (s.transits && typeof s.transits === 'object') ? s.transits : {};
+      const normalized = {
+        id: sanitizeId(s.id) || generateNanoId(12),
+        title: String(s.title || '我的新旅程 🦆'),
+        updatedAt: Number(s.updatedAt) || Date.now(),
+        startDate: sanitizeDate(s.startDate) || getTodayStr(),
+        endDate: sanitizeDate(s.endDate) || sanitizeDate(s.startDate) || getTodayStr(),
+        members,
+        rows,
+        transits,
+        _isLocalDraft: Boolean(s._isLocalDraft)
+      };
+      return normalized;
+    }
+
+    function buildNormalizedShares(total, splitMode, participants, allMembers, existingShares) {
+      const amt = Math.max(0, Math.round(Number(total) || 0));
+      const shares = {};
+      (allMembers || []).forEach(m => { shares[m] = 0; });
+      const active = (participants || []).filter(p => (allMembers || []).includes(p));
+      if (splitMode === 'custom') {
+        active.forEach(p => {
+          shares[p] = Math.max(0, Math.round(Number(existingShares && existingShares[p]) || 0));
+        });
+        return shares;
+      }
+      if (active.length === 0) return shares;
+      const base = Math.floor(amt / active.length);
+      let rem = amt - base * active.length;
+      active.forEach(p => {
+        shares[p] = base + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem -= 1;
+      });
+      return shares;
+    }
+
+    function recordScheduleInHistory(state) {
+      if (!state || !state.id) return;
+      const safeId = sanitizeId(state.id);
+      if (!safeId) return;
+      const idx = historyIndex.findIndex(h => sanitizeId(h.id) === safeId);
+      const entry = {
+        id: safeId,
+        title: state.title || '未命名旅程',
+        updatedAt: Number(state.updatedAt) || Date.now(),
+        rowCount: Array.isArray(state.rows) ? state.rows.length : 0,
+        memberCount: Array.isArray(state.members) ? state.members.length : 0
+      };
+      if (idx !== -1) historyIndex[idx] = entry;
+      else historyIndex.unshift(entry);
+    }
+
+    function saveAllLocalCaches() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(schedulesMap));
+        localStorage.setItem(HISTORY_INDEX_KEY, JSON.stringify(historyIndex));
+      } catch (err) {
+        console.error('儲存本機快取失敗：', err);
+      }
+    }
+
+    function saveCurrentScheduleToLocal() {
+      if (!appState || !appState.id) return;
+      appState.updatedAt = Date.now();
+      schedulesMap[appState.id] = appState;
+      recordScheduleInHistory(appState);
+      saveAllLocalCaches();
+    }
+
+    function persistData() {
+      saveCurrentScheduleToLocal();
+      updateSyncIndicator('ok', '已儲存至本機');
+    }
+
+    function renderAll() {
+      if (!appState) return;
+      renderHeader();
+      renderDateFilterBar();
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      refreshIcons();
+    }
+
+    function bindHeaderInputs() {
+      const titleInput = document.getElementById('tripTitleInput');
+      if (titleInput) {
+        titleInput.addEventListener('change', () => {
+          if (!appState || currentRouteView !== 'schedule') return;
+          appState.title = titleInput.value.trim() || '我的新旅程 🦆';
+          renderHeader();
+          persistData();
+        });
+      }
+      const startInput = document.getElementById('startDateInput');
+      const endInput = document.getElementById('endDateInput');
+      if (startInput) {
+        startInput.addEventListener('change', () => {
+          if (!appState || currentRouteView !== 'schedule') return;
+          appState.startDate = startInput.value || getTodayStr();
+          if (appState.endDate && appState.endDate < appState.startDate) {
+            appState.endDate = appState.startDate;
+          }
+          renderHeader();
+          renderDateFilterBar();
+          persistData();
+        });
+      }
+      if (endInput) {
+        endInput.addEventListener('change', () => {
+          if (!appState || currentRouteView !== 'schedule') return;
+          appState.endDate = endInput.value || appState.startDate || getTodayStr();
+          renderHeader();
+          renderDateFilterBar();
+          persistData();
+        });
+      }
+    }
+
     // ==================== 初始化與資料持久化 ====================
     window.addEventListener('DOMContentLoaded', () => {
       loadLocalStorageCache();
@@ -1197,34 +1408,101 @@
             });
           }
         }
-
-        const rawHist = localStorage.getItem(HISTORY_INDEX_KEY);
-        if (rawHist) {
-          const parsedHist = JSON.parse(rawHist);
-          if (Array.isArray(parsedHist)) {
-            historyIndex = parsedHist.filter(h => h && h.id && schedulesMap[sanitizeId(h.id)]);
-          }
-        }
-
-        if (Object.keys(schedulesMap).length === 0) {
-          const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (legacyRaw) {
-            const parsedLegacy = JSON.parse(legacyRaw);
-            if (parsedLegacy && Array.isArray(parsedLegacy.trips)) {
-              parsedLegacy.trips.forEach(t => {
-                const nid = generateNanoId(12);
-                const norm = normalizeState({ ...t, id: nid });
-                if (norm.rows.length > 0) {
-                  schedulesMap[nid] = norm;
-                  recordScheduleInHistory(norm);
-                }
-              });
-              saveAllLocalCaches();
-            }
+        const rawHistory = localStorage.getItem(HISTORY_INDEX_KEY);
+        if (rawHistory) {
+          const parsedHistory = JSON.parse(rawHistory);
+          if (Array.isArray(parsedHistory)) {
+            historyIndex = parsedHistory.filter(h => h && sanitizeId(h.id));
           }
         }
       } catch (err) {
-        console.error('讀取本機快取失敗：', err);
+        console.warn('讀取本機快取失敗：', err);
+      }
+    }
+
+    async function refreshOwnedHistoryMetadata() {
+      const gasUrl = getGasUrl();
+      if (!gasUrl || !Array.isArray(historyIndex) || historyIndex.length === 0) return;
+      try {
+        const ids = historyIndex.map(h => sanitizeId(h.id)).filter(Boolean);
+        if (ids.length === 0) return;
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=getHistoryMeta&ids=${encodeURIComponent(ids.join(','))}`;
+        const res = await fetch(queryUrl, { method: 'GET' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.items)) return;
+        let changed = false;
+        data.items.forEach(remote => {
+          const rid = sanitizeId(remote && remote.id);
+          if (!rid) return;
+          const idx = historyIndex.findIndex(h => sanitizeId(h.id) === rid);
+          if (idx !== -1 && (Number(remote.updatedAt) || 0) > (Number(historyIndex[idx].updatedAt) || 0)) {
+            historyIndex[idx] = {
+              ...historyIndex[idx],
+              title: remote.title || historyIndex[idx].title,
+              updatedAt: Number(remote.updatedAt) || historyIndex[idx].updatedAt,
+              rowCount: typeof remote.rowCount === 'number' ? remote.rowCount : historyIndex[idx].rowCount,
+              memberCount: typeof remote.memberCount === 'number' ? remote.memberCount : historyIndex[idx].memberCount
+            };
+            changed = true;
+          }
+        });
+        if (changed) {
+          saveAllLocalCaches();
+          if (currentRouteView === 'home') renderHomeLobbyView();
+        }
+      } catch (err) {
+        console.warn('更新旅程列表摘要失敗：', err);
+      }
+    }
+
+    async function pullScheduleByIdFromSheet(scheduleId, silent = false) {
+      const gasUrl = getGasUrl();
+      const safeId = sanitizeId(scheduleId);
+      if (!gasUrl || !safeId) return;
+
+      updateSyncIndicator('syncing', '正在同步雲端...');
+      try {
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=getSchedule&id=${encodeURIComponent(safeId)}`;
+        const res = await fetch(queryUrl, { method: 'GET' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        if (data && data.ok && data.schedule && typeof data.schedule === 'object') {
+          const remote = normalizeState({ ...data.schedule, id: safeId, _isLocalDraft: false });
+          const localUpdated = Number(appState && appState.updatedAt) || 0;
+          const remoteUpdated = Number(remote.updatedAt) || 0;
+
+          if (!appState || appState.id !== safeId) return;
+
+          if (remoteUpdated >= localUpdated || appState.title === '載入中旅程...') {
+            appState = remote;
+            schedulesMap[safeId] = appState;
+            lastSyncedUpdatedAt = remoteUpdated;
+            recordScheduleInHistory(appState);
+            saveAllLocalCaches();
+            renderAll();
+            updateSyncIndicator('ok', '已同步雲端');
+            if (!silent) showToast('已載入雲端最新進度 ☁️');
+          } else {
+            updateSyncIndicator('ok', '本機較新');
+          }
+        } else {
+          if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
+            appState.title = '我的新旅程 🦆';
+            appState._isLocalDraft = true;
+            renderHeader();
+          }
+          updateSyncIndicator('idle', '草稿（新增行程後同步）');
+        }
+      } catch (err) {
+        console.warn('從雲端讀取旅程失敗：', err);
+        if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
+          appState.title = '我的新旅程 🦆';
+          renderHeader();
+        }
+        updateSyncIndicator('error', '雲端連線失敗');
+        if (!silent) showToast('無法連線至雲端，已切換為本機模式');
       }
     }
 
@@ -1366,15 +1644,12 @@
             <div class="space-y-1.5">
               <div class="flex items-start justify-between gap-2">
                 <h3 class="font-bold text-base text-slate-900 truncate flex-1">${escapeHtml(title)}</h3>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${isDraft ? '<span class="text-[11px] bg-slate-200/80 text-slate-600 font-semibold px-2 py-0.5 rounded-full">草稿 · 未儲存至雲端</span>' : ''}
-                  <span class="font-mono text-[11px] bg-duck-100 text-slate-700 px-2 py-0.5 rounded-full">#${escapeHtml(safeItemId)}</span>
-                </div>
+                ${isDraft ? '<span class="text-[11px] bg-slate-200/80 text-slate-600 font-semibold px-2 py-0.5 rounded-full shrink-0">草稿 · 未儲存至雲端</span>' : ''}
               </div>
-              <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-                ${dateRange ? `<span>📅 ${escapeHtml(dateRange)}</span>` : ''}
-                <span>🗺️ ${rowCnt} 筆行程</span>
-                <span>👥 ${memberCnt} 位旅伴</span>
+              <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                ${dateRange ? `<span class="inline-flex items-center gap-1">${renderIcon('calendar', 'w-3.5 h-3.5 text-slate-400')}${escapeHtml(dateRange)}</span>` : ''}
+                <span class="inline-flex items-center gap-1">${renderIcon('map', 'w-3.5 h-3.5 text-slate-400')}${rowCnt} 筆行程</span>
+                <span class="inline-flex items-center gap-1">${renderIcon('users', 'w-3.5 h-3.5 text-slate-400')}${memberCnt} 位旅伴</span>
               </div>
               ${updatedText ? `<div class="text-[11px] text-slate-400">最後更新：${updatedText}</div>` : ''}
             </div>
@@ -1384,740 +1659,25 @@
                 <button
                   type="button"
                   onclick="duplicateTripById('${safeItemId}')"
-                  class="text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-duck-100 font-medium transition cursor-pointer"
+                  class="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-duck-100 font-medium transition cursor-pointer"
                   title="複製此旅程為新專屬連結"
-                >📋 複製</button>
+                >${renderIcon('copy', 'w-3.5 h-3.5')}<span>複製</span></button>
                 <button
                   type="button"
                   onclick="confirmDeleteTripById('${safeItemId}')"
-                  class="text-xs text-rose-500 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 font-medium transition cursor-pointer"
+                  class="inline-flex items-center gap-1 text-xs text-rose-500 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 font-medium transition cursor-pointer"
                   title="徹底刪除此旅程（連同雲端資料列一併移除）"
-                >🗑️ 刪除</button>
+                >${renderIcon('trash-2', 'w-3.5 h-3.5')}<span>刪除</span></button>
               </div>
               <button
                 type="button"
                 onclick="navigateToSchedule('${safeItemId}')"
-                class="px-4 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs shadow-2xs transition cursor-pointer shrink-0"
-              >開啟規劃 ➔</button>
+                class="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs shadow-2xs transition cursor-pointer shrink-0"
+              ><span>開啟規劃</span>${renderIcon('arrow-right', 'w-3.5 h-3.5')}</button>
             </div>
           </div>
         `;
       }).join('');
-    }
-
-    function duplicateTripById(sourceId) {
-      const source = schedulesMap[sourceId];
-      if (!source) {
-        showToast('找不到此旅程資料，請先開啟後再複製');
-        return;
-      }
-      const rawCopyTitle = `${source.title || '未命名旅程'} (複製)`.slice(0, 15);
-      const newId = generateNanoId(12);
-      const isDraft = !Array.isArray(source.rows) || source.rows.length === 0;
-      const cloned = normalizeState({
-        ...JSON.parse(JSON.stringify(source)),
-        id: newId,
-        title: rawCopyTitle,
-        updatedAt: Date.now()
-      });
-      cloned._isLocalDraft = isDraft;
-      schedulesMap[cloned.id] = cloned;
-      recordScheduleInHistory(cloned);
-      saveAllLocalCaches();
-      navigateToSchedule(cloned.id);
-      if (getGasUrl() && !isDraft) {
-        pushScheduleToSheet(cloned, true, false);
-      }
-      showToast(`已複製為新專屬連結 #${cloned.id} 📋`);
-    }
-
-    function confirmDeleteTripById(targetId) {
-      const cached = schedulesMap[targetId];
-      const hist = historyIndex.find(h => h.id === targetId);
-      const targetTitle = (cached && cached.title) || (hist && hist.title) || '此旅程';
-
-      openConfirmModal(
-        '刪除此旅程',
-        `確定要刪除「${targetTitle}」（#${targetId}）嗎？（連同雲端資料列一併移除）`,
-        () => executeDeleteScheduleCompletely(targetId, targetTitle),
-        {
-          cancelText: '取消刪除',
-          okText: '刪除整個旅程',
-          subNote: '刪除旅程無法恢復'
-        }
-      );
-    }
-
-    function removeScheduleFromHistory(scheduleId) {
-      historyIndex = historyIndex.filter(h => h.id !== scheduleId);
-      delete schedulesMap[scheduleId];
-      saveAllLocalCaches();
-      renderHomeLobbyView();
-      showToast('已從本機歷史清單移除');
-    }
-
-    function recordScheduleInHistory(schedule) {
-      if (!schedule || !schedule.id) return;
-      const entry = {
-        id: sanitizeId(schedule.id),
-        title: schedule.title || '未命名旅程',
-        updatedAt: Number(schedule.updatedAt) || Date.now(),
-        rowCount: Array.isArray(schedule.rows) ? schedule.rows.length : 0,
-        memberCount: Array.isArray(schedule.members) ? schedule.members.length : 0
-      };
-      if (!entry.id) return;
-      const idx = historyIndex.findIndex(h => h.id === entry.id);
-      if (idx !== -1) {
-        historyIndex[idx] = entry;
-      } else {
-        historyIndex.unshift(entry);
-      }
-    }
-
-    function normalizeState(raw) {
-      const safeScheduleId = sanitizeId(raw && raw.id ? raw.id : '', '');
-      const base = createCleanState(raw && raw.title ? raw.title : '我的新旅程 🦆', safeScheduleId);
-      const members = Array.isArray(raw.members) && raw.members.length > 0 ? raw.members.map(String) : base.members;
-      const startDate = sanitizeDate(raw && raw.startDate, base.startDate);
-      const endDate = sanitizeDate(raw && raw.endDate, startDate);
-
-      const rows = Array.isArray(raw.rows) ? raw.rows.map((r, idx) => {
-        const amount = Number(r.amount) || 0;
-        const payer = members.includes(r.payer) ? r.payer : members[0];
-        const splitMode = r.splitMode === 'custom' ? 'custom' : 'equal';
-        const participants = Array.isArray(r.participants)
-          ? r.participants.filter(p => members.includes(p))
-          : [...members];
-        const shares = buildNormalizedShares(amount, splitMode, participants, members, r.shares);
-
-        return {
-          id: sanitizeId(r && r.id ? r.id : '', `row_${Date.now()}_${idx}`),
-          date: sanitizeDate(r && r.date, startDate),
-          time: r.time || '',
-          spot: r.spot || '',
-          mapUrl: sanitizeHttpUrl(r.mapUrl || ''),
-          content: r.content || '',
-          note: r.note || '',
-          amount,
-          paymentStatus: normalizePaymentStatus(r.paymentStatus),
-          payer,
-          splitMode,
-          participants,
-          shares
-        };
-      }) : [];
-
-      const transits = {};
-      if (raw.transits && typeof raw.transits === 'object') {
-        Object.entries(raw.transits).forEach(([key, t]) => {
-          if (!t || typeof t !== 'object') return;
-          const safeKey = sanitizeId(key);
-          if (!safeKey) return;
-          const amount = Number(t.amount) || 0;
-          const payer = members.includes(t.payer) ? t.payer : members[0];
-          const splitMode = t.splitMode === 'custom' ? 'custom' : 'equal';
-          const participants = Array.isArray(t.participants)
-            ? t.participants.filter(p => members.includes(p))
-            : [...members];
-          const shares = buildNormalizedShares(amount, splitMode, participants, members, t.shares);
-          const mode = TRANSPORT_MODES.some(m => m.key === t.mode) ? t.mode : 'car';
-
-          transits[safeKey] = {
-            mode,
-            duration: t.duration || '',
-            content: t.content || '',
-            note: t.note || '',
-            amount,
-            paymentStatus: normalizePaymentStatus(t.paymentStatus),
-            payer,
-            splitMode,
-            participants,
-            shares
-          };
-        });
-      }
-
-      const title = raw.title || base.title;
-      return {
-        id: safeScheduleId || base.id,
-        title,
-        updatedAt: Number(raw.updatedAt) || Date.now(),
-        startDate,
-        endDate,
-        members,
-        rows: sortRowsByDateList(rows),
-        transits
-      };
-    }
-
-    // 依日期由早到晚穩定排序（同一天內保留使用者手動排列順序，不強制依時間排序）
-    function sortRowsByDateList(list) {
-      if (!Array.isArray(list)) return [];
-      return list
-        .map((row, idx) => ({ row, idx }))
-        .sort((a, b) => {
-          const da = String(a.row.date || '9999-12-31');
-          const db = String(b.row.date || '9999-12-31');
-          if (da !== db) return da.localeCompare(db);
-          return a.idx - b.idx;
-        })
-        .map(item => item.row);
-    }
-
-    function sortRowsByDatePreservingOrder() {
-      appState.rows = sortRowsByDateList(appState.rows);
-    }
-
-    function saveAllLocalCaches() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(schedulesMap));
-        localStorage.setItem(HISTORY_INDEX_KEY, JSON.stringify(historyIndex));
-      } catch (err) {
-        console.error('儲存本機快取失敗：', err);
-      }
-    }
-
-    function saveCurrentScheduleToLocal() {
-      if (!appState || !appState.id) return;
-      schedulesMap[appState.id] = appState;
-      recordScheduleInHistory(appState);
-      saveAllLocalCaches();
-    }
-
-    // ==================== 多旅程切換與 Capability URL 管理 ====================
-    function toggleMobileHamburgerMenu(e) {
-      if (e) e.stopPropagation();
-      const drawer = document.getElementById('mobileHamburgerDrawer');
-      if (!drawer) return;
-      const isHidden = drawer.classList.contains('hidden');
-      closeAllTransitMenus();
-      if (isHidden) {
-        renderTripSwitcherList();
-        drawer.classList.remove('hidden');
-      } else {
-        drawer.classList.add('hidden');
-      }
-    }
-
-    function closeMobileHamburgerMenu() {
-      const drawer = document.getElementById('mobileHamburgerDrawer');
-      if (drawer) drawer.classList.add('hidden');
-    }
-
-    function scrollToPageTop() {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    window.addEventListener('scroll', () => {
-      const btn = document.getElementById('scrollToTopBtn');
-      if (!btn) return;
-      if (window.scrollY > 240) {
-        btn.classList.remove('opacity-0', 'pointer-events-none');
-      } else {
-        btn.classList.add('opacity-0', 'pointer-events-none');
-      }
-    }, { passive: true });
-
-    function toggleTripSwitcherMenu(e) {
-      e.stopPropagation();
-      const dropdown = document.getElementById('tripSwitcherDropdown');
-      if (!dropdown) return;
-      const isHidden = dropdown.classList.contains('hidden');
-      closeAllTransitMenus();
-      if (isHidden) {
-        renderTripSwitcherList();
-        dropdown.classList.remove('hidden');
-      } else {
-        dropdown.classList.add('hidden');
-      }
-    }
-
-    function closeTripSwitcherMenu() {
-      const dropdown = document.getElementById('tripSwitcherDropdown');
-      if (dropdown) dropdown.classList.add('hidden');
-    }
-
-    function renderTripSwitcherList() {
-      const listEl = document.getElementById('tripSwitcherList');
-      const mobileListEl = document.getElementById('mobileTripSwitcherList');
-
-      const sorted = [...historyIndex].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      const html = sorted.map(item => {
-        const safeItemId = sanitizeId(item.id);
-        const cached = schedulesMap[safeItemId];
-        const title = (cached && cached.title) || item.title || '未命名旅程';
-        const isActive = currentRouteView === 'schedule' && safeItemId === appState.id;
-        const rowCnt = cached ? (cached.rows || []).length : (item.rowCount || 0);
-        const memberCnt = cached ? (cached.members || []).length : (item.memberCount || 0);
-        return `
-          <button
-            type="button"
-            onclick="switchActiveTrip('${safeItemId}')"
-            class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition cursor-pointer ${
-              isActive ? 'bg-duck-100/90 font-bold text-slate-900' : 'hover:bg-slate-50 text-slate-700'
-            }"
-          >
-            <div class="min-w-0 flex-1">
-              <div class="text-xs sm:text-sm truncate flex items-center gap-1.5">
-                ${isActive ? '<span class="text-duck-700">●</span>' : '<span class="text-slate-300">○</span>'}
-                <span class="truncate">${escapeHtml(title)}</span>
-              </div>
-              <div class="text-[11px] text-slate-400 pl-4 mt-0.5 flex items-center gap-1.5">
-                <span class="font-mono">#${escapeHtml(safeItemId)}</span>
-                <span>· ${rowCnt} 筆行程 · ${memberCnt} 人</span>
-              </div>
-            </div>
-            ${isActive ? '<span class="text-[11px] bg-duck-500 text-slate-900 font-bold px-2 py-0.5 rounded-full shrink-0">目前</span>' : ''}
-          </button>
-        `;
-      }).join('');
-
-      if (listEl) listEl.innerHTML = html;
-      if (mobileListEl) mobileListEl.innerHTML = html;
-    }
-
-    function switchActiveTrip(scheduleId) {
-      saveCurrentScheduleToLocal();
-      closeTripSwitcherMenu();
-      closeMobileHamburgerMenu();
-      navigateToSchedule(scheduleId);
-    }
-
-    function validateTripTitle(rawTitle) {
-      const trimmed = String(rawTitle || '').trim();
-      if (!trimmed) {
-        return { ok: false, reason: '旅程名稱不能為空白！' };
-      }
-      if (trimmed.length > 15) {
-        return { ok: false, reason: '旅程名稱不能超過 15 個字元！' };
-      }
-      const forbiddenMatch = trimmed.match(/[\[\]\*\/\\\?\:]/);
-      if (forbiddenMatch) {
-        return {
-          ok: false,
-          reason: `旅程名稱不可包含禁止的符號「${forbiddenMatch[0]}」（禁用：[ ] * / \\ ? :）`
-        };
-      }
-      return { ok: true, value: trimmed };
-    }
-
-    function createNewTrip() {
-      saveCurrentScheduleToLocal();
-      const nextNum = historyIndex.length + 1;
-      const newTrip = createCleanState(`旅程 ${nextNum} 🦆`, '', true);
-      schedulesMap[newTrip.id] = newTrip;
-      recordScheduleInHistory(newTrip);
-      saveAllLocalCaches();
-      closeTripSwitcherMenu();
-      navigateToSchedule(newTrip.id);
-      updateSyncIndicator('idle', '草稿（新增行程後同步）');
-      showToast(`已建立新旅程草稿 #${newTrip.id}，新增第 1 筆行程後將自動儲存至雲端 ✨`);
-    }
-
-    function duplicateCurrentTrip() {
-      saveCurrentScheduleToLocal();
-      duplicateTripById(appState.id);
-      closeTripSwitcherMenu();
-    }
-    async function executeDeleteScheduleCompletely(targetId, targetTitle) {
-      clearTimeout(gasSyncTimer);
-      delete schedulesMap[targetId];
-      historyIndex = historyIndex.filter(h => h.id !== targetId);
-      saveAllLocalCaches();
-
-      if (appState && appState.id === targetId) {
-        appState = null;
-        lastSyncedUpdatedAt = 0;
-      }
-
-      showToast(`已徹底刪除「${targetTitle}」`);
-      if (currentRouteView === 'home') {
-        renderHomeLobbyView();
-      } else {
-        navigateToHome(true);
-      }
-
-      const url = getGasUrl();
-      if (url) {
-        updateSyncIndicator('syncing', '正在刪除雲端...');
-        try {
-          await fetch(url, {
-            method: 'POST',
-            mode: 'no-cors',
-            keepalive: true,
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'deleteSchedule', id: targetId })
-          });
-          updateSyncIndicator('ok', '雲端已同步刪除');
-        } catch (_) {
-          updateSyncIndicator('idle', '本機已移除');
-        }
-      }
-    }
-
-    function confirmDeleteCurrentTrip() {
-      closeTripSwitcherMenu();
-      confirmDeleteTripById(appState.id);
-    }
-
-    // ==================== 分享專屬連結彈窗 ====================
-    function buildShareableScheduleUrl() {
-      const baseUrl = window.location.href.split('#')[0];
-      return `${baseUrl}#/schedules/${appState.id}`;
-    }
-
-    function openShareModal() {
-      if (!appState.rows || appState.rows.length === 0) {
-        showToast('⚠️ 目前尚未新增任何行程，請至少新增 1 筆行程後再分享連結，旅伴才看得到資料喔！');
-        return;
-      }
-      document.getElementById('shareUrlInput').value = buildShareableScheduleUrl();
-      const modal = document.getElementById('shareModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeShareModal() {
-      const modal = document.getElementById('shareModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function copyShareUrl() {
-      const urlVal = document.getElementById('shareUrlInput').value;
-      copyToClipboard(urlVal, '已複製專屬共編連結，可直接傳給旅伴 🔗');
-    }
-
-    function bindHeaderInputs() {
-      const titleInput = document.getElementById('tripTitleInput');
-      const startInput = document.getElementById('startDateInput');
-      const endInput = document.getElementById('endDateInput');
-
-      titleInput.addEventListener('change', () => {
-        if (currentRouteView !== 'schedule') return;
-        const check = validateTripTitle(titleInput.value);
-        if (!check.ok) {
-          showToast(`⚠️ ${check.reason}`);
-          titleInput.value = appState.title || '';
-          return;
-        }
-        if (check.value === appState.title) return;
-        appState.title = check.value;
-        renderHeader();
-        persistData();
-        showToast(`已更新旅程名稱為「${check.value}」✅`);
-      });
-
-      startInput.addEventListener('change', () => {
-        appState.startDate = startInput.value || getTodayStr();
-        if (appState.endDate && appState.endDate < appState.startDate) {
-          appState.endDate = appState.startDate;
-        }
-        renderHeader();
-        renderDateFilterBar();
-        persistData();
-      });
-
-      endInput.addEventListener('change', () => {
-        appState.endDate = endInput.value || appState.startDate;
-        if (appState.endDate < appState.startDate) {
-          appState.startDate = appState.endDate;
-        }
-        renderHeader();
-        renderDateFilterBar();
-        persistData();
-      });
-    }
-
-    function persistData() {
-      appState.updatedAt = Date.now();
-      saveCurrentScheduleToLocal();
-
-      const gasUrl = getGasUrl();
-      if (gasUrl) {
-        scheduleGasPush();
-      }
-    }
-
-    function getGasUrl() {
-      return (DEVELOPER_GAS_URL || '').trim();
-    }
-
-    function updateSyncIndicator(state, labelText) {
-      const dot = document.getElementById('syncDot');
-      const label = document.getElementById('syncLabel');
-      const mDot = document.getElementById('mobileSyncDot');
-      const mMenuDot = document.getElementById('mobileMenuSyncDot');
-      const mMenuLabel = document.getElementById('mobileMenuSyncLabel');
-
-      let dotClass = 'bg-slate-300';
-      if (state === 'ok') dotClass = 'bg-emerald-500';
-      else if (state === 'syncing') dotClass = 'bg-amber-400 animate-pulse';
-      else if (state === 'error') dotClass = 'bg-rose-500';
-
-      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
-      if (label && labelText) label.textContent = labelText;
-      if (mDot) mDot.className = `absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${dotClass} ring-2 ring-white`;
-      if (mMenuDot) mMenuDot.className = `w-2 h-2 rounded-full ${dotClass}`;
-      if (mMenuLabel && labelText) mMenuLabel.textContent = labelText;
-    }
-
-    function buildNormalizedShares(totalAmount, splitMode, participants, allMembers, existingShares) {
-      const shares = {};
-      const total = Math.max(0, Math.round(Number(totalAmount) || 0));
-      const validParticipants = Array.isArray(participants)
-        ? participants.filter(p => allMembers.includes(p))
-        : [];
-
-      allMembers.forEach(m => {
-        shares[m] = 0;
-      });
-
-      if (validParticipants.length === 0 || total <= 0) {
-        return shares;
-      }
-
-      if (splitMode === 'custom' && existingShares && typeof existingShares === 'object') {
-        validParticipants.forEach(p => {
-          shares[p] = Math.max(0, Math.round(Number(existingShares[p]) || 0));
-        });
-        return shares;
-      }
-
-      const count = validParticipants.length;
-      const baseShare = Math.floor(total / count);
-      let remainder = total % count;
-      validParticipants.forEach(p => {
-        shares[p] = baseShare + (remainder > 0 ? 1 : 0);
-        if (remainder > 0) remainder -= 1;
-      });
-
-      return shares;
-    }
-
-    async function refreshOwnedHistoryMetadata() {
-      const url = getGasUrl();
-      const ids = historyIndex.map(h => h.id).filter(Boolean);
-      if (!url || ids.length === 0) return;
-
-      try {
-        const queryUrl = `${url}${url.includes('?') ? '&' : '?'}action=batchMeta&ids=${encodeURIComponent(ids.join(','))}`;
-        const res = await fetch(queryUrl, { method: 'GET' });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && data.ok && Array.isArray(data.items)) {
-          let changed = false;
-          data.items.forEach(meta => {
-            const safeMetaId = sanitizeId(meta && meta.id);
-            const idx = historyIndex.findIndex(h => h.id === safeMetaId);
-            if (idx !== -1 && meta.title) {
-              if (historyIndex[idx].title !== meta.title || Number(meta.updatedAt) > (historyIndex[idx].updatedAt || 0)) {
-                historyIndex[idx].title = meta.title;
-                historyIndex[idx].updatedAt = Number(meta.updatedAt) || historyIndex[idx].updatedAt;
-                if (schedulesMap[safeMetaId]) {
-                  schedulesMap[safeMetaId].title = meta.title;
-                }
-                changed = true;
-              }
-            }
-          });
-          if (changed) {
-            saveAllLocalCaches();
-            if (currentRouteView === 'home') renderHomeLobbyView();
-          }
-        }
-      } catch (_) {}
-    }
-
-    function scheduleGasPush() {
-      clearTimeout(gasSyncTimer);
-      updateSyncIndicator('syncing', '檢查版本...');
-      gasSyncTimer = setTimeout(() => {
-        pushScheduleToSheet(appState, false, false);
-      }, 700);
-    }
-
-    function showConflictModal(remoteUpdatedAt, onForceOverwrite, onLoadRemote) {
-      const modal = document.getElementById('conflictModal');
-      const descEl = document.getElementById('conflictDescText');
-      const timeStr = remoteUpdatedAt
-        ? new Date(remoteUpdatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        : '剛剛';
-      descEl.textContent = `雲端版本於 ${timeStr} 被旅伴更新過，比你目前開啟的進度還新。請選擇要載入雲端版本，或是強制覆蓋：`;
-
-      const forceBtn = document.getElementById('conflictForceBtn');
-      const loadBtn = document.getElementById('conflictLoadBtn');
-
-      forceBtn.onclick = () => {
-        closeConflictModal();
-        onForceOverwrite();
-      };
-      loadBtn.onclick = () => {
-        closeConflictModal();
-        onLoadRemote();
-      };
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeConflictModal() {
-      const modal = document.getElementById('conflictModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    async function pushScheduleToSheet(scheduleObj, forceOverwrite = false, showFeedback = false) {
-      const url = getGasUrl();
-      if (!url || !scheduleObj || !scheduleObj.id) return;
-
-      if (!Array.isArray(scheduleObj.rows) || scheduleObj.rows.length === 0) {
-        try {
-          const deleteGetUrl = `${url}${url.includes('?') ? '&' : '?'}action=deleteSchedule&id=${encodeURIComponent(scheduleObj.id)}&t=${Date.now()}`;
-          await Promise.allSettled([
-            fetch(deleteGetUrl, { method: 'GET', mode: 'no-cors' }),
-            fetch(url, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'deleteSchedule',
-                id: scheduleObj.id
-              })
-            })
-          ]);
-          lastSyncedUpdatedAt = 0;
-          updateSyncIndicator('idle', '草稿（無行程不存雲端）');
-        } catch (_) {
-          updateSyncIndicator('idle', '草稿（無行程不存雲端）');
-        }
-        return;
-      }
-
-      scheduleObj._isLocalDraft = false;
-
-      updateSyncIndicator('syncing', '同步中...');
-      try {
-        if (!forceOverwrite && lastSyncedUpdatedAt > 0) {
-          const checkUrl = `${url}${url.includes('?') ? '&' : '?'}id=${encodeURIComponent(scheduleObj.id)}`;
-          let remoteData = null;
-          try {
-            const checkRes = await fetch(checkUrl, { method: 'GET' });
-            if (checkRes.ok) remoteData = await checkRes.json();
-          } catch (_) {}
-          if (
-            remoteData &&
-            remoteData.ok &&
-            !remoteData.notFound &&
-            Number(remoteData.updatedAt) > lastSyncedUpdatedAt
-          ) {
-            updateSyncIndicator('error', '發現雲端新版');
-            showConflictModal(
-              Number(remoteData.updatedAt),
-              () => {
-                pushScheduleToSheet(scheduleObj, true, true);
-              },
-              () => {
-                if (remoteData.schedule) {
-                  const loaded = normalizeState({ ...remoteData.schedule, id: scheduleObj.id });
-                  appState = loaded;
-                  lastSyncedUpdatedAt = Number(loaded.updatedAt) || Number(remoteData.updatedAt) || Date.now();
-                  saveCurrentScheduleToLocal();
-                  renderAll();
-                  updateSyncIndicator('ok', '已載入雲端版');
-                  showToast('已載入雲端最新版本 ☁️');
-                } else {
-                  pullScheduleByIdFromSheet(scheduleObj.id, false);
-                }
-              }
-            );
-            return;
-          }
-        }
-
-        const newUpdatedAt = Date.now();
-        scheduleObj.updatedAt = newUpdatedAt;
-        saveCurrentScheduleToLocal();
-
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveSchedule',
-            id: scheduleObj.id,
-            schedule: scheduleObj
-          })
-        });
-
-        lastSyncedUpdatedAt = newUpdatedAt;
-        updateSyncIndicator('ok', '已同步雲端');
-        if (showFeedback) showToast('已儲存至 Google Sheet ☁️');
-      } catch (_) {
-        updateSyncIndicator('idle', '本機已儲存');
-        if (showFeedback) showToast('目前環境限制外部連線，已為你安全儲存在本機');
-      }
-    }
-
-    async function pullScheduleByIdFromSheet(scheduleId, silent = false) {
-      const url = getGasUrl();
-      if (!url || !scheduleId) return;
-
-      updateSyncIndicator('syncing', '讀取雲端...');
-      try {
-        const queryUrl = `${url}${url.includes('?') ? '&' : '?'}id=${encodeURIComponent(scheduleId)}`;
-        const res = await fetch(queryUrl, { method: 'GET' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-
-        if (data && data.ok && !data.notFound && data.schedule) {
-          const loaded = normalizeState({ ...data.schedule, id: scheduleId });
-          appState = loaded;
-          lastSyncedUpdatedAt = Number(loaded.updatedAt) || Number(data.updatedAt) || Date.now();
-          saveCurrentScheduleToLocal();
-          renderAll();
-          updateSyncIndicator('ok', '已同步雲端');
-          if (!silent) showToast('已從雲端載入最新旅程進度 ☁️');
-        } else if (data && data.ok && data.notFound) {
-          if (appState.title === '載入中旅程...') {
-            appState.title = '我的新旅程 🦆';
-            renderHeader();
-          }
-          if (Array.isArray(appState.rows) && appState.rows.length > 0) {
-            await pushScheduleToSheet(appState, true, false);
-            if (!silent) showToast('已將此旅程建立至雲端資料庫 ☁️');
-          } else {
-            updateSyncIndicator('idle', '草稿（新增行程後同步）');
-          }
-        } else {
-          if (appState.title === '載入中旅程...') {
-            appState.title = '我的新旅程 🦆';
-            renderHeader();
-          }
-          updateSyncIndicator('ok', '雲端就緒');
-        }
-      } catch (_) {
-        if (appState.title === '載入中旅程...') {
-          appState.title = '我的新旅程 🦆';
-          renderHeader();
-        }
-        updateSyncIndicator('idle', '本機暫存模式');
-        if (!silent) showToast('目前環境無法直接連線外部試算表，已切換為本機暫存模式');
-      }
-    }
-
-    // ==================== 整體渲染 ====================
-    function renderAll() {
-      if (currentRouteView === 'home') {
-        renderHomeLobbyView();
-        refreshIcons();
-        return;
-      }
-      renderHeader();
-      renderTripSwitcherList();
-      renderDateFilterBar();
-      renderRowsAndTransits();
-      renderSettlementPanel();
       refreshIcons();
     }
 
@@ -2126,10 +1686,6 @@
       document.getElementById('startDateInput').value = appState.startDate || '';
       document.getElementById('endDateInput').value = appState.endDate || '';
       document.getElementById('memberCountBadge').textContent = appState.members.length;
-      const idBadge = document.getElementById('headerScheduleIdBadge');
-      if (idBadge) {
-        idBadge.textContent = `#${appState.id}`;
-      }
       const mobileMenuMemberCount = document.getElementById('mobileMenuMemberCount');
       if (mobileMenuMemberCount) {
         mobileMenuMemberCount.textContent = `${appState.members.length} 人`;
@@ -2149,16 +1705,8 @@
       if (appState.members.length === 0) {
         chipsContainer.innerHTML = '<span class="text-slate-400">尚未新增旅伴</span>';
       } else {
-        chipsContainer.innerHTML = appState.members.map((m, idx) => {
-          const palette = [
-            'bg-amber-100 text-amber-900 border-amber-300',
-            'bg-sky-100 text-sky-900 border-sky-300',
-            'bg-emerald-100 text-emerald-900 border-emerald-300',
-            'bg-purple-100 text-purple-900 border-purple-300',
-            'bg-rose-100 text-rose-900 border-rose-300'
-          ];
-          const cls = palette[idx % palette.length];
-          return `<span class="px-2 py-0.5 rounded-full border font-medium ${cls}">${escapeHtml(m)}</span>`;
+        chipsContainer.innerHTML = appState.members.map(m => {
+          return `<span class="px-2 py-0.5 rounded-full border font-medium bg-duck-100 text-slate-800 border-duck-300">${escapeHtml(m)}</span>`;
         }).join('');
       }
     }
@@ -2383,10 +1931,10 @@
                   href="${escapeHtml(mapUrl)}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 p-1 rounded-lg shrink-0 transition inline-flex items-center justify-center"
+                  class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 p-1.5 rounded-lg shrink-0 transition inline-flex items-center justify-center"
                   title="在 Google 地圖開啟"
                   aria-label="在 Google 地圖開啟"
-                ><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                >${renderIcon('map-pin', 'w-3.5 h-3.5')}</a>
               </div>
             </td>
 
@@ -2432,13 +1980,13 @@
                   class="p-1.5 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 transition cursor-pointer inline-flex items-center justify-center"
                   title="編輯行程與分帳"
                   aria-label="編輯行程與分帳"
-                ><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                >${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
                 <button
                   onclick="deleteRow('${row.id}')"
                   class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition cursor-pointer inline-flex items-center justify-center"
                   title="刪除行程"
                   aria-label="刪除行程"
-                ><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                >${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
               </div>
             </td>
           </tr>
@@ -2549,17 +2097,45 @@
 
           desktopHtml += `
             <tr class="bg-slate-50 border-l-4 border-l-duck-500 hover:bg-duck-50/60 transition text-sm border-y border-slate-200">
-              <td class="py-3 px-2.5 align-middle text-slate-500 font-bold select-none">
-                <div class="flex items-center pl-3">
-                  <span class="text-duck-700 text-base">↓</span>
+              <td class="py-2.5 px-2 align-middle">
+                <div class="relative inline-block" data-transit-menu-wrap>
+                  <button
+                    type="button"
+                    onclick="toggleTransitMenu(event, 'desk_${tKey}')"
+                    class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white hover:bg-duck-200 border border-slate-200 text-slate-800 shadow-2xs transition cursor-pointer"
+                    title="切換交通方式（目前：${modeInfo.label}）"
+                    aria-label="切換交通方式，目前為 ${modeInfo.label}"
+                  >
+                    ${renderIcon(modeInfo.icon, 'w-4 h-4')}
+                  </button>
+                  <div
+                    id="tmenu_desk_${tKey}"
+                    class="hidden absolute left-full top-1/2 -translate-y-1/2 ml-2 z-40 bg-white border border-duck-300 shadow-xl rounded-2xl p-1.5 flex items-center gap-1 whitespace-nowrap"
+                  >
+                    ${TRANSPORT_MODES.map(m => `
+                      <button
+                        type="button"
+                        onclick="selectTransitModeQuick(event, '${tKey}', '${m.key}', '${row.id}', '${nextRow.id}')"
+                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl transition cursor-pointer ${
+                          m.key === tData.mode
+                            ? 'bg-duck-500 text-slate-900 shadow-2xs'
+                            : 'hover:bg-duck-100 text-slate-700'
+                        }"
+                        title="${m.label}"
+                        aria-label="${m.label}"
+                      >
+                        ${renderIcon(m.icon, 'w-4 h-4')}
+                      </button>
+                    `).join('')}
+                  </div>
                 </div>
               </td>
 
-              <td class="py-2.5 px-2 align-middle">
-                <div class="flex items-center gap-1">
+              <td colspan="2" class="py-2.5 px-2 align-middle">
+                <div class="flex items-center gap-1.5">
                   <div
                     onclick="startInlineTransitEdit(this, '${tKey}', 'duration')"
-                    class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 text-xs font-medium text-slate-700 transition flex-1 min-w-0 break-words"
+                    class="cursor-pointer hover:bg-white rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 transition flex-1 min-w-0 break-words"
                     title="點擊直接修改預估時間"
                   >${tData.duration ? escapeHtml(tData.duration) : '<span class="text-slate-300">估時</span>'}</div>
                   <button
@@ -2568,44 +2144,7 @@
                     class="p-1.5 rounded-lg bg-duck-100 hover:bg-duck-300 text-duck-900 shrink-0 transition cursor-pointer inline-flex items-center justify-center"
                     title="自動估算交通時間"
                     aria-label="自動估算交通時間"
-                  ><i data-lucide="zap" class="w-3.5 h-3.5"></i></button>
-                </div>
-              </td>
-
-              <td class="py-2.5 px-2 align-middle">
-                <div class="flex items-center justify-between gap-1">
-                  <div class="relative inline-block min-w-0" data-transit-menu-wrap>
-                    <button
-                      type="button"
-                      onclick="toggleTransitMenu(event, 'desk_${tKey}')"
-                      class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white hover:bg-duck-200 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs transition cursor-pointer max-w-full"
-                      title="點擊向右展開選擇交通方式"
-                    >
-                      ${renderModeIcon(modeInfo, 'w-3.5 h-3.5 text-slate-700 shrink-0')}
-                      <span class="truncate">${modeInfo.label}</span>
-                      <i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
-                    </button>
-                    <div
-                      id="tmenu_desk_${tKey}"
-                      class="hidden absolute left-full top-1/2 -translate-y-1/2 ml-2 z-40 bg-white border border-duck-300 shadow-xl rounded-2xl p-1.5 flex items-center gap-1 whitespace-nowrap"
-                    >
-                      ${TRANSPORT_MODES.map(m => `
-                        <button
-                          type="button"
-                          onclick="selectTransitModeQuick(event, '${tKey}', '${m.key}', '${row.id}', '${nextRow.id}')"
-                          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                            m.key === tData.mode
-                              ? 'bg-duck-500 text-slate-900 shadow-2xs'
-                              : 'hover:bg-duck-100 text-slate-700'
-                          }"
-                          title="${m.label}"
-                        >
-                          ${renderModeIcon(m, 'w-3.5 h-3.5')}
-                          <span>${m.label}</span>
-                        </button>
-                      `).join('')}
-                    </div>
-                  </div>
+                  >${renderIcon('zap', 'w-3.5 h-3.5')}</button>
                   <a
                     href="${escapeHtml(directionsUrl)}"
                     target="_blank"
@@ -2613,7 +2152,7 @@
                     class="bg-white hover:bg-duck-300 border border-slate-200 text-slate-800 p-1.5 rounded-lg shrink-0 transition shadow-2xs inline-flex items-center justify-center"
                     title="在 Google 地圖開啟路線導航"
                     aria-label="在 Google 地圖開啟路線導航"
-                  ><i data-lucide="navigation" class="w-3.5 h-3.5"></i></a>
+                  >${renderIcon('navigation', 'w-3.5 h-3.5')}</a>
                 </div>
               </td>
 
@@ -2659,7 +2198,7 @@
                   aria-label="編輯交通資訊與分帳"
                   class="w-9 h-9 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition cursor-pointer"
                   title="編輯交通方式與分帳"
-                ><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                >${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
               </td>
             </tr>
           `;
@@ -2668,7 +2207,7 @@
           const isTransitExpanded = expandedMobileTransitSet.has(tKey);
 
           mobileHtml += `
-            <article class="w-full bg-slate-50 rounded-2xl border border-slate-200 border-l-4 border-l-duck-500 p-3.5 space-y-2">
+            <article class="w-full bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-2">
               <!-- 第一列：交通方式與預估時間 -->
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center flex-wrap gap-1.5 min-w-0">
@@ -2679,9 +2218,8 @@
                       aria-label="切換交通方式，目前為 ${modeInfo.label}"
                       class="min-h-[38px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-duck-100 border border-slate-300 text-xs font-bold text-slate-800 shadow-2xs transition cursor-pointer"
                     >
-                      <span class="text-sm">${modeInfo.icon}</span>
+                      ${renderIcon(modeInfo.icon, 'w-4 h-4')}
                       <span>${modeInfo.label}</span>
-                      <span class="text-[10px] text-slate-400">▾</span>
                     </button>
                     <div
                       id="tmenu_mob_${tKey}"
@@ -2691,14 +2229,14 @@
                         <button
                           type="button"
                           onclick="selectTransitModeQuick(event, '${tKey}', '${m.key}', '${row.id}', '${nextRow.id}')"
-                          class="w-10 h-10 rounded-xl inline-flex items-center justify-center text-base transition cursor-pointer ${
+                          class="w-10 h-10 rounded-xl inline-flex items-center justify-center transition cursor-pointer ${
                             m.key === tData.mode
-                              ? 'bg-duck-500 shadow-2xs'
-                              : 'hover:bg-duck-100'
+                              ? 'bg-duck-500 text-slate-900 shadow-2xs'
+                              : 'hover:bg-duck-100 text-slate-700'
                           }"
                           title="${m.label}"
                           aria-label="${m.label}"
-                        >${m.icon}</button>
+                        >${renderIcon(m.icon, 'w-4 h-4')}</button>
                       `).join('')}
                     </div>
                   </div>
@@ -2714,14 +2252,14 @@
                     onclick="autoEstimateTransitTime(event, '${tKey}', '${row.id}', '${nextRow.id}', false)"
                     aria-label="自動估算交通時間"
                     class="w-9 h-9 rounded-lg bg-duck-100 border border-duck-300 text-duck-900 inline-flex items-center justify-center cursor-pointer"
-                  ><i data-lucide="zap" class="w-4 h-4"></i></button>
+                  >${renderIcon('zap', 'w-4 h-4')}</button>
                   <a
                     href="${escapeHtml(directionsUrl)}"
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="開啟 Google 地圖路線導航"
                     class="w-9 h-9 rounded-lg bg-white border border-slate-300 text-slate-800 inline-flex items-center justify-center"
-                  ><i data-lucide="navigation" class="w-4 h-4"></i></a>
+                  >${renderIcon('navigation', 'w-4 h-4')}</a>
                 </div>
               </div>
 
@@ -3100,16 +2638,28 @@
         const res = await fetch(queryUrl, { method: 'GET' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-
         if (data && data.ok && data.durationText) {
-          document.getElementById('tDuration').value = data.durationText;
+          const durInput = document.getElementById('tDuration');
+          if (durInput) durInput.value = data.durationText;
           showToast(`已自動填入預估時間：${data.durationText} ⚡`);
         } else {
           showToast((data && data.error) ? data.error : '無法取得路線時間');
         }
       } catch (_) {
-        showToast('查詢失敗，請稍後再試');
+        showToast('查詢地圖時間失敗，請稍後再試');
       }
+    }
+
+    function toggleTripSwitcherMenu(e) {
+      if (e) e.stopPropagation();
+      const dropdown = document.getElementById('tripSwitcherDropdown');
+      if (!dropdown) return;
+      dropdown.classList.toggle('hidden');
+    }
+
+    function closeTripSwitcherMenu() {
+      const dropdown = document.getElementById('tripSwitcherDropdown');
+      if (dropdown) dropdown.classList.add('hidden');
     }
 
     document.addEventListener('click', (e) => {
@@ -3581,11 +3131,13 @@
         tData.shares,
         false
       );
+
       recalcTransitSplitPreview();
 
       const modal = document.getElementById('transitModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      refreshIcons();
     }
 
     function closeTransitModal() {
@@ -3595,24 +3147,22 @@
     }
 
     function renderTransitModeSelector() {
-      const container = document.getElementById('tModeSelector');
-      container.innerHTML = TRANSPORT_MODES.map(m => {
-        const active = m.key === currentTransitModeKey;
-        return `
-          <button
-            type="button"
-            onclick="selectTransitMode('${m.key}')"
-            class="flex flex-col items-center justify-center gap-1 py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
-              active
-                ? 'bg-duck-500 border-duck-700 text-slate-900 shadow-xs'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-duck-50'
-            }"
-          >
-            ${renderModeIcon(m, 'w-5 h-5')}
-            <span>${m.label}</span>
-          </button>
-        `;
-      }).join('');
+      const wrap = document.getElementById('tModeSelector');
+      if (!wrap) return;
+      wrap.innerHTML = TRANSPORT_MODES.map(m => `
+        <button
+          type="button"
+          onclick="selectTransitMode('${m.key}')"
+          class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border text-xs font-bold transition cursor-pointer ${
+            m.key === currentTransitModeKey
+              ? 'bg-duck-500 border-duck-600 text-slate-900 shadow-2xs'
+              : 'bg-white border-slate-200 hover:bg-duck-100 text-slate-700'
+          }"
+        >
+          ${renderIcon(m.icon, 'w-4 h-4')}
+          <span>${m.label}</span>
+        </button>
+      `).join('');
       refreshIcons();
     }
 
@@ -4080,6 +3630,118 @@
         showToast('複製失敗，請手動選取複製');
       }
       document.body.removeChild(textarea);
+    }
+
+    // ==================== 多旅程管理（建立、複製、刪除） ====================
+    function createNewTrip() {
+      const newTrip = createCleanState('我的新旅程 🦆', '', true);
+      schedulesMap[newTrip.id] = newTrip;
+      recordScheduleInHistory(newTrip);
+      saveAllLocalCaches();
+      navigateToSchedule(newTrip.id);
+      showToast('已建立新旅程草稿 🦆');
+    }
+
+    function duplicateTripById(sourceId) {
+      const safeId = sanitizeId(sourceId);
+      const src = schedulesMap[safeId];
+      if (!src) {
+        showToast('找不到要複製的旅程資料');
+        return;
+      }
+      const newId = generateNanoId(12);
+      const cloned = normalizeState({
+        ...JSON.parse(JSON.stringify(src)),
+        id: newId,
+        title: `${(src.title || '未命名旅程').slice(0, 11)} (複製)`,
+        updatedAt: Date.now(),
+        _isLocalDraft: true
+      });
+      schedulesMap[newId] = cloned;
+      recordScheduleInHistory(cloned);
+      saveAllLocalCaches();
+      if (currentRouteView === 'home') {
+        renderHomeLobbyView();
+      } else {
+        navigateToSchedule(newId);
+      }
+      showToast('已複製旅程為新專屬連結 📋');
+    }
+
+    function duplicateCurrentTrip() {
+      if (!appState || !appState.id) return;
+      duplicateTripById(appState.id);
+    }
+
+    function executeDeleteScheduleCompletely(targetId, targetTitle = '此旅程') {
+      const safeId = sanitizeId(targetId);
+      if (!safeId) return;
+      delete schedulesMap[safeId];
+      historyIndex = historyIndex.filter(h => sanitizeId(h.id) !== safeId);
+      saveAllLocalCaches();
+
+      if (appState && appState.id === safeId) {
+        appState = null;
+        navigateToHome(true);
+      } else if (currentRouteView === 'home') {
+        renderHomeLobbyView();
+      }
+      showToast(`已刪除「${targetTitle}」`);
+    }
+
+    function confirmDeleteTripById(targetId) {
+      const safeId = sanitizeId(targetId);
+      const cached = schedulesMap[safeId];
+      const hist = historyIndex.find(h => sanitizeId(h.id) === safeId);
+      const title = (cached && cached.title) || (hist && hist.title) || '此旅程';
+      openConfirmModal(
+        '刪除旅程',
+        `確定要刪除「${title}」嗎？刪除後將無法恢復。`,
+        () => executeDeleteScheduleCompletely(safeId, title),
+        {
+          cancelText: '取消',
+          okText: '確定刪除',
+          subNote: '刪除旅程無法恢復'
+        }
+      );
+    }
+
+    function confirmDeleteCurrentTrip() {
+      if (!appState || !appState.id) return;
+      confirmDeleteTripById(appState.id);
+    }
+
+    // ==================== 分享專屬共編連結彈窗 ====================
+    function openShareModal() {
+      if (!appState || !appState.id) {
+        showToast('請先開啟一份旅程再分享連結');
+        return;
+      }
+      const shareInput = document.getElementById('shareUrlInput');
+      if (shareInput) {
+        const baseUrl = window.location.href.split('#')[0];
+        shareInput.value = `${baseUrl}#/schedules/${appState.id}`;
+      }
+      const modal = document.getElementById('shareModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeShareModal() {
+      const modal = document.getElementById('shareModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function copyShareUrl() {
+      const shareInput = document.getElementById('shareUrlInput');
+      if (!shareInput || !shareInput.value) return;
+      shareInput.select();
+      copyToClipboard(shareInput.value, '已複製專屬共編連結 🔗');
     }
 
     function confirmClearAllData() {
