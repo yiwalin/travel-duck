@@ -498,6 +498,36 @@
             <div id="memberBalanceList" class="divide-y divide-slate-100 text-xs"></div>
           </div>
         </div>
+
+        <!-- 行前待辦清單（位於即時預算與智慧結算下方） -->
+        <div class="mt-4 bg-white rounded-3xl border border-duck-200 shadow-xs p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-base text-slate-900 inline-flex items-center gap-1.5">
+              <i data-lucide="check-square" class="w-5 h-5 text-duck-800"></i>
+              <span>待辦清單</span>
+            </h2>
+            <span id="todoProgressBadge" class="text-[11px] bg-duck-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">0 / 0</span>
+          </div>
+
+          <form onsubmit="addTodoItem(event)" class="flex items-center gap-2">
+            <input
+              id="newTodoInput"
+              type="text"
+              placeholder="新增待辦事項（如：買網卡、換日幣）"
+              class="flex-1 min-w-0 min-h-[40px] rounded-xl border border-slate-300 bg-duck-50/40 focus:bg-white px-3 py-1.5 text-sm outline-none focus:border-duck-600 transition"
+            />
+            <button
+              type="submit"
+              class="min-h-[40px] px-3 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-sm shadow-2xs transition cursor-pointer shrink-0 inline-flex items-center justify-center"
+              aria-label="新增待辦事項"
+              title="新增待辦事項"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <div id="todoListContainer" class="space-y-2 max-h-72 overflow-y-auto pr-0.5"></div>
+        </div>
       </aside>
     </div>
   </main>
@@ -1062,6 +1092,7 @@
         members: ['我'],
         rows: [],
         transits: {},
+        todos: [],
         _isLocalDraft: Boolean(isLocalDraft)
       };
     }
@@ -1257,6 +1288,13 @@
         paymentStatus: normalizePaymentStatus(r.paymentStatus)
       })) : [];
       const transits = (s.transits && typeof s.transits === 'object') ? s.transits : {};
+      const todos = Array.isArray(s.todos) ? s.todos
+        .filter(t => t && typeof t === 'object' && String(t.text || '').trim())
+        .map(t => ({
+          id: String(t.id || `todo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+          text: String(t.text).trim(),
+          done: Boolean(t.done)
+        })) : [];
       const normalized = {
         id: sanitizeId(s.id) || generateNanoId(12),
         title: String(s.title || '我的新旅程 🦆'),
@@ -1266,6 +1304,7 @@
         members,
         rows,
         transits,
+        todos,
         _isLocalDraft: Boolean(s._isLocalDraft)
       };
       return normalized;
@@ -1336,6 +1375,7 @@
       renderDateFilterBar();
       renderRowsAndTransits();
       renderSettlementPanel();
+      renderTodoList();
       refreshIcons();
     }
 
@@ -3468,6 +3508,90 @@
         });
       }
       copyToClipboard(lines.join('\n'), '已複製分帳結算結果，可直接貼到群組 📋');
+    }
+
+    // ==================== 待辦清單 ====================
+    function ensureTodosArray() {
+      if (!appState) return [];
+      if (!Array.isArray(appState.todos)) appState.todos = [];
+      return appState.todos;
+    }
+
+    function renderTodoList() {
+      const listEl = document.getElementById('todoListContainer');
+      const badgeEl = document.getElementById('todoProgressBadge');
+      if (!listEl || !badgeEl) return;
+
+      const todos = ensureTodosArray();
+      const doneCount = todos.filter(t => t.done).length;
+      badgeEl.textContent = `${doneCount} / ${todos.length}`;
+
+      if (todos.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-xs text-slate-400 text-center py-4 bg-duck-50/50 border border-dashed border-duck-200 rounded-xl">
+            尚無待辦事項，在上方輸入即可新增 ✨
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = todos.map((t, idx) => `
+        <div class="flex items-start justify-between gap-2 rounded-xl border px-3 py-2 transition ${t.done ? 'bg-slate-50 border-slate-200' : 'bg-duck-50/50 border-duck-200'}">
+          <label class="flex items-start gap-2 min-w-0 flex-1 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              ${t.done ? 'checked' : ''}
+              onchange="toggleTodoItem(${idx})"
+              class="mt-1 rounded border-slate-300 text-duck-600 focus:ring-duck-500 cursor-pointer shrink-0"
+            />
+            <span class="text-sm break-words leading-snug ${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(t.text)}</span>
+          </label>
+          <button
+            type="button"
+            onclick="deleteTodoItem(${idx})"
+            class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0 inline-flex items-center justify-center"
+            title="刪除待辦事項"
+            aria-label="刪除待辦事項"
+          >${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
+        </div>
+      `).join('');
+      refreshIcons();
+    }
+
+    function addTodoItem(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('newTodoInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const todos = ensureTodosArray();
+      todos.push({
+        id: `todo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        done: false
+      });
+      input.value = '';
+      renderTodoList();
+      persistData();
+      showToast('已新增待辦事項 ✅');
+    }
+
+    function toggleTodoItem(idx) {
+      const todos = ensureTodosArray();
+      if (!todos[idx]) return;
+      todos[idx].done = !todos[idx].done;
+      renderTodoList();
+      persistData();
+    }
+
+    function deleteTodoItem(idx) {
+      const todos = ensureTodosArray();
+      if (!todos[idx]) return;
+      todos.splice(idx, 1);
+      renderTodoList();
+      persistData();
+      showToast('已刪除待辦事項');
     }
 
     // ==================== 旅伴管理 ====================
