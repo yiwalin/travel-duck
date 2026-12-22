@@ -408,8 +408,8 @@
         </div>
       </section>
 
-      <!-- 右側欄：即時預算與最少筆數結算（桌面版佔 3 欄並 Sticky 停留） -->
-      <aside id="settlementSection" class="lg:col-span-3 lg:sticky lg:top-40">
+      <!-- 右側欄：即時預算與最少筆數結算（隨頁面自然捲動，方便瀏覽下方待辦清單） -->
+      <aside id="settlementSection" class="lg:col-span-3">
         <div class="bg-white rounded-3xl border border-duck-200 shadow-xs p-4 sm:p-5 space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-bold text-base sm:text-lg text-slate-900 inline-flex items-center gap-1.5"><i data-lucide="wallet" class="w-5 h-5 text-duck-800"></i>即時預算與智慧結算</h2>
@@ -3537,15 +3537,20 @@
 
       listEl.innerHTML = todos.map((t, idx) => `
         <div class="flex items-start justify-between gap-2 rounded-xl border px-3 py-2 transition ${t.done ? 'bg-slate-50 border-slate-200' : 'bg-duck-50/50 border-duck-200'}">
-          <label class="flex items-start gap-2 min-w-0 flex-1 cursor-pointer select-none">
+          <div class="flex items-start gap-2 min-w-0 flex-1">
             <input
               type="checkbox"
               ${t.done ? 'checked' : ''}
               onchange="toggleTodoItem(${idx})"
+              aria-label="標記待辦事項完成狀態"
               class="mt-1 rounded border-slate-300 text-duck-600 focus:ring-duck-500 cursor-pointer shrink-0"
             />
-            <span class="text-sm break-words leading-snug ${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(t.text)}</span>
-          </label>
+            <span
+              onclick="startInlineTodoEdit(this, ${idx})"
+              title="點擊直接編輯待辦文字"
+              class="flex-1 min-w-0 text-sm break-words leading-snug cursor-pointer hover:bg-white rounded-md px-1 -mx-1 transition ${t.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}"
+            >${escapeHtml(t.text)}</span>
+          </div>
           <button
             type="button"
             onclick="deleteTodoItem(${idx})"
@@ -3556,6 +3561,50 @@
         </div>
       `).join('');
       refreshIcons();
+    }
+
+    function startInlineTodoEdit(el, idx) {
+      if (!el || el.dataset.editing === 'true') return;
+      const todos = ensureTodosArray();
+      if (!todos[idx]) return;
+
+      el.dataset.editing = 'true';
+      const oldText = todos[idx].text || '';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = oldText;
+      input.className = 'w-full rounded-md border border-duck-600 bg-white px-2 py-0.5 text-sm text-slate-900 outline-none';
+
+      el.textContent = '';
+      el.appendChild(input);
+      input.focus();
+      input.select();
+
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        el.dataset.editing = 'false';
+        const nextText = input.value.trim();
+        if (nextText && nextText !== oldText) {
+          todos[idx].text = nextText;
+          persistData();
+          showToast('已更新待辦事項 ✏️');
+        }
+        renderTodoList();
+      };
+
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          committed = true;
+          el.dataset.editing = 'false';
+          renderTodoList();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+      });
     }
 
     function addTodoItem(e) {
