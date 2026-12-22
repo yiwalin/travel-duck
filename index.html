@@ -652,9 +652,92 @@
           </div>
         </div>
 
+        <!-- 區域三：小記帳（母子集） -->
+        <div class="bg-white rounded-2xl p-4 border border-duck-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-black text-slate-800">3. 小記帳（周邊、飲料、零食等）</h4>
+              <p class="text-[11px] text-slate-500">主帳與小記帳會自動加總至行程總額與右側結算</p>
+            </div>
+            <button
+              type="button"
+              onclick="openSubExpenseModalFromRowModal()"
+              class="px-3 py-1.5 rounded-xl bg-duck-100 hover:bg-duck-200 border border-duck-300 text-xs font-bold text-slate-900 shrink-0 cursor-pointer transition"
+            >＋ 新增小記帳</button>
+          </div>
+          <div id="rowModalSubExpenseList" class="space-y-2 text-xs"></div>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeRowModal()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm cursor-pointer">取消</button>
           <button type="submit" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-sm shadow-xs cursor-pointer">儲存行程</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 1-2：新增 / 編輯小記帳（子集） ==================== -->
+  <div id="subExpenseModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="subExpenseModalTitle">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-duck-300 overflow-hidden my-auto">
+      <div class="bg-duck-300 px-5 py-3.5 flex items-center justify-between">
+        <h3 id="subExpenseModalTitle" class="font-bold text-base sm:text-lg text-slate-900">新增小記帳</h3>
+        <button type="button" onclick="closeSubExpenseModal()" aria-label="關閉視窗" class="w-9 h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-slate-700 font-bold cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="saveSubExpenseForm(event)" novalidate class="p-5 space-y-3.5 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="subParentRowId" />
+        <input type="hidden" id="editSubExpenseId" />
+
+        <div>
+          <label for="sTitle" class="block text-xs font-bold text-slate-700 mb-1">品名／項目 <span class="text-rose-600">*</span></label>
+          <input id="sTitle" type="text" placeholder="例如：爆米花、頭飾、飲料" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-duck-600 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="sAmount" class="block text-xs font-bold text-slate-700 mb-1">金額 (NT$)</label>
+            <input id="sAmount" type="number" min="0" step="1" value="0" oninput="onSubAmountOrModeChange()" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold focus:border-duck-600 outline-none" />
+          </div>
+          <div>
+            <label for="sPaymentStatus" class="block text-xs font-bold text-slate-700 mb-1">付款狀態</label>
+            <select id="sPaymentStatus" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold focus:border-duck-600 outline-none">
+              <option value="estimated">估算額</option>
+              <option value="unpaid">未付款</option>
+              <option value="paid">已付款</option>
+            </select>
+          </div>
+          <div>
+            <label for="sPayer" class="block text-xs font-bold text-slate-700 mb-1">先墊付的人</label>
+            <select id="sPayer" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold focus:border-duck-600 outline-none"></select>
+          </div>
+        </div>
+
+        <div class="bg-duck-50 rounded-2xl p-3 border border-duck-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-xl bg-white p-1 border border-duck-200 text-xs font-bold">
+              <button type="button" id="sModeEqualBtn" onclick="setSubSplitMode('equal')" class="px-2.5 py-1 rounded-lg bg-duck-500 text-slate-900 cursor-pointer">平均分攤</button>
+              <button type="button" id="sModeCustomBtn" onclick="setSubSplitMode('custom')" class="px-2.5 py-1 rounded-lg text-slate-600 cursor-pointer">自訂金額</button>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" onclick="toggleAllSubParticipants(true)" class="text-duck-900 hover:underline font-semibold cursor-pointer">全選</button>
+              <span class="text-slate-300">|</span>
+              <button type="button" onclick="toggleAllSubParticipants(false)" class="text-slate-500 hover:underline cursor-pointer">全不選</button>
+            </div>
+          </div>
+          <div id="sParticipantsContainer" class="grid grid-cols-1 gap-2"></div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-duck-200">
+            <span id="sSplitSummaryText" class="text-slate-600 font-medium"></span>
+            <span id="sSplitDiffText" class="font-bold text-emerald-700"></span>
+          </div>
+        </div>
+
+        <div>
+          <label for="sNote" class="block text-xs font-bold text-slate-700 mb-1">備註（選填）</label>
+          <input id="sNote" type="text" placeholder="商店名稱、備註..." class="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-duck-600 outline-none" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSubExpenseModal()" class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm cursor-pointer">取消</button>
+          <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-sm shadow-xs cursor-pointer">儲存小記帳</button>
         </div>
       </form>
     </div>
@@ -850,6 +933,7 @@
     <div id="toastMsg" class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
       <span>🦆</span>
       <span id="toastText">已儲存</span>
+      <button id="toastUndoBtn" type="button" onclick="executeToastUndo()" class="hidden ml-1 px-2.5 py-0.5 rounded-full bg-duck-500 text-slate-900 text-xs font-bold cursor-pointer">復原</button>
     </div>
   </div>
 
@@ -907,7 +991,7 @@
     }
 
     function renderModeIcon(modeInfo, cls = 'w-4 h-4') {
-      const iconName = (modeInfo && modeInfo.lucide) || 'car';
+      const iconName = (modeInfo && modeInfo.lucide) || (modeInfo && modeInfo.icon) || 'car';
       return `<i data-lucide="${iconName}" class="${cls}"></i>`;
     }
 
@@ -993,6 +1077,86 @@
 
     const expandedDesktopTextSet = new Set();
     const expandedMobileTransitSet = new Set();
+    const expandedSubExpensesSet = new Set();
+
+    function toggleSubExpensesExpand(e, rowId) {
+      if (e) e.stopPropagation();
+      if (expandedSubExpensesSet.has(rowId)) expandedSubExpensesSet.delete(rowId);
+      else expandedSubExpensesSet.add(rowId);
+      renderRowsAndTransits();
+    }
+
+    function getRowTotalWithSubs(row) {
+      const mainAmt = Number(row.amount) || 0;
+      const subs = Array.isArray(row.subExpenses) ? row.subExpenses : [];
+      return mainAmt + subs.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+    }
+
+    function computeRowMemberSpendMap(row) {
+      const spendMap = {};
+      (appState.members || []).forEach(m => { spendMap[m] = 0; });
+      const addItem = (item) => {
+        if (!item) return;
+        const amt = Number(item.amount) || 0;
+        if (amt <= 0) return;
+        if (item.splitMode === 'custom') {
+          (item.participants || []).forEach(p => {
+            if (spendMap[p] !== undefined) spendMap[p] += Number(item.shares?.[p]) || 0;
+          });
+        } else {
+          const parts = (item.participants || []).filter(p => spendMap[p] !== undefined);
+          if (parts.length > 0) {
+            const shares = buildNormalizedShares(amt, 'equal', parts, appState.members, null);
+            parts.forEach(p => { spendMap[p] += shares[p] || 0; });
+          }
+        }
+      };
+      addItem(row);
+      (Array.isArray(row.subExpenses) ? row.subExpenses : []).forEach(addItem);
+      return spendMap;
+    }
+
+    function formatRowTotalSplitSummary(row) {
+      const spendMap = computeRowMemberSpendMap(row);
+      const entries = (appState.members || [])
+        .map(m => ({ name: m, amount: spendMap[m] || 0 }))
+        .filter(e => e.amount > 0);
+      if (entries.length === 0) {
+        return `<div class="text-xs text-slate-400">尚未分配</div>`;
+      }
+      return `
+        <div class="text-xs leading-snug space-y-0.5">
+          ${entries.map(e => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+              <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function setSubExpensePaymentStatus(rowId, subId, newStatus) {
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row || !Array.isArray(row.subExpenses)) return;
+      const sub = row.subExpenses.find(s => s.id === subId);
+      if (!sub) return;
+      const prevStatus = normalizePaymentStatus(sub.paymentStatus);
+      const nextStatus = normalizePaymentStatus(newStatus);
+      if (prevStatus === nextStatus) return;
+      const nextInfo = getPaymentStatusInfo(nextStatus);
+      sub.paymentStatus = nextStatus;
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast(`小記帳已更新為「${nextInfo.label}」`, () => {
+        sub.paymentStatus = prevStatus;
+        renderRowsAndTransits();
+        renderSettlementPanel();
+        persistData();
+        showToast('已復原付款狀態');
+      });
+    }
 
     function toggleDesktopTextExpand(e, key) {
       if (e) e.stopPropagation();
@@ -1056,6 +1220,7 @@
     let confirmCallback = null;
     let currentSplitMode = 'equal';
     let currentTransitSplitMode = 'equal';
+    let currentSubSplitMode = 'equal';
     let currentTransitModeKey = 'car';
     let draggedRowId = null;
 
@@ -1124,12 +1289,10 @@
         return;
       }
 
-      // 支援直接貼上完整分享連結（擷取 #/schedules/:id）
       const urlMatch = raw.match(/#\/schedules\/([A-Za-z0-9_-]+)/);
       if (urlMatch && urlMatch[1]) {
         raw = urlMatch[1];
       } else {
-        // 移除使用者可能誤輸入的開頭 #
         raw = raw.replace(/^#+/, '');
       }
 
@@ -1285,7 +1448,11 @@
       const members = Array.isArray(s.members) && s.members.length > 0 ? s.members : ['我'];
       const rows = Array.isArray(s.rows) ? s.rows.map(r => ({
         ...r,
-        paymentStatus: normalizePaymentStatus(r.paymentStatus)
+        paymentStatus: normalizePaymentStatus(r.paymentStatus),
+        subExpenses: Array.isArray(r.subExpenses) ? r.subExpenses.map(se => ({
+          ...se,
+          paymentStatus: normalizePaymentStatus(se.paymentStatus)
+        })) : []
       })) : [];
       const transits = (s.transits && typeof s.transits === 'object') ? s.transits : {};
       const todos = Array.isArray(s.todos) ? s.todos
@@ -1295,7 +1462,7 @@
           text: String(t.text).trim(),
           done: Boolean(t.done)
         })) : [];
-      const normalized = {
+      return {
         id: sanitizeId(s.id) || generateNanoId(12),
         title: String(s.title || '我的新旅程 🦆'),
         updatedAt: Number(s.updatedAt) || Date.now(),
@@ -1307,7 +1474,6 @@
         todos,
         _isLocalDraft: Boolean(s._isLocalDraft)
       };
-      return normalized;
     }
 
     function buildNormalizedShares(total, splitMode, participants, allMembers, existingShares) {
@@ -1611,7 +1777,6 @@
       document.getElementById('scheduleWorkspaceView').classList.add('hidden');
       document.getElementById('headerSubBar').classList.add('hidden');
 
-      // 首頁狀態隱藏單一旅程專屬的頂部按鈕與日期區間
       const desktopMenuWrap = document.getElementById('desktopTripMenuWrap');
       if (desktopMenuWrap) desktopMenuWrap.classList.add('md:hidden');
       const headerDateMetaBar = document.getElementById('headerDateMetaBar');
@@ -1634,7 +1799,6 @@
       document.getElementById('scheduleWorkspaceView').classList.remove('hidden');
       document.getElementById('headerSubBar').classList.remove('hidden');
 
-      // 恢復單一旅程頁專屬的頂部按鈕與日期區間
       const desktopMenuWrap = document.getElementById('desktopTripMenuWrap');
       if (desktopMenuWrap) desktopMenuWrap.classList.remove('md:hidden');
       const headerDateMetaBar = document.getElementById('headerDateMetaBar');
@@ -1847,35 +2011,6 @@
       `;
     }
 
-    function formatSplitBadge(item) {
-      const amt = Number(item.amount) || 0;
-      const payer = item.payer || (appState.members[0] || '未指定');
-      if (item.splitMode === 'custom') {
-        const details = (item.participants || [])
-          .filter(p => (Number(item.shares?.[p]) || 0) > 0)
-          .map(p => `${escapeHtml(p)} $${Number(item.shares[p])}`)
-          .join('、');
-        return `
-          <div class="text-xs leading-snug">
-            <div class="font-semibold text-slate-800">墊：${escapeHtml(payer)}</div>
-            <div class="text-[11px] text-amber-800 font-semibold">自訂分攤</div>
-            <div class="text-[11px] text-slate-500 truncate max-w-[160px]" title="${details}">${details || '未分配'}</div>
-          </div>
-        `;
-      } else {
-        const count = (item.participants || []).length;
-        const per = count > 0 ? Math.round(amt / count) : 0;
-        const pList = (item.participants || []).map(p => escapeHtml(p)).join('、');
-        return `
-          <div class="text-xs leading-snug">
-            <div class="font-semibold text-slate-800">墊：${escapeHtml(payer)}</div>
-            <div class="text-[11px] text-slate-600">${count}人均分 (約 $${per})</div>
-            <div class="text-[11px] text-slate-400 truncate max-w-[160px]" title="${pList}">${pList || '未勾選'}</div>
-          </div>
-        `;
-      }
-    }
-
     function renderRowsAndTransits() {
       const tbody = document.getElementById('desktopTableBody');
       const mobileList = document.getElementById('mobileCardList');
@@ -1925,10 +2060,14 @@
 
       visibleRows.forEach((row, idx) => {
         const mapUrl = buildMapUrl(row);
-        const amtFormatted = `NT$ ${(Number(row.amount) || 0).toLocaleString()}`;
+        const totalWithSubs = getRowTotalWithSubs(row);
+        const amtFormatted = `NT$ ${totalWithSubs.toLocaleString()}`;
+        const subList = Array.isArray(row.subExpenses) ? row.subExpenses : [];
+        const isSubExpanded = expandedSubExpensesSet.has(row.id);
         const shortDate = row.date ? row.date.slice(5) : '';
         const wk = getWeekdayName(row.date);
 
+        // ===== 桌面版 8 欄對齊（已移除舊版「誰墊誰攤」重複欄，恢復「備註」與「操作」對應） =====
         desktopHtml += `
           <tr
             draggable="true"
@@ -1991,11 +2130,21 @@
 
             <td class="py-3 px-2 align-top text-right">
               <div class="flex flex-col items-end gap-1">
-                <div
-                  onclick="startInlineEdit(this, '${row.id}', 'amount')"
-                  class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums inline-block transition"
-                  title="點擊直接修改金額"
-                >${amtFormatted}</div>
+                <div class="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onclick="toggleSubExpensesExpand(event, '${row.id}')"
+                    class="w-6 h-6 rounded-md hover:bg-duck-200 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center transition cursor-pointer shrink-0"
+                    title="${isSubExpanded ? '收合小記帳' : '展開小記帳'}"
+                    aria-label="${isSubExpanded ? '收合小記帳' : '展開小記帳'}"
+                    aria-expanded="${isSubExpanded ? 'true' : 'false'}"
+                  >${isSubExpanded ? '▴' : '▾'}</button>
+                  <div
+                    onclick="startInlineEdit(this, '${row.id}', 'amount')"
+                    class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums inline-block transition"
+                    title="點擊直接修改主帳金額（顯示含小帳總額）"
+                  >${amtFormatted}</div>
+                </div>
                 ${renderPaymentStatusBadge(row.paymentStatus, `setRowPaymentStatus('${row.id}', this.value)`, '行程付款狀態')}
               </div>
             </td>
@@ -2003,9 +2152,9 @@
             <td
               onclick="openRowModal('${row.id}')"
               class="py-3 px-2 align-top cursor-pointer hover:bg-duck-100/70 transition break-words"
-              title="點擊編輯墊付人與分帳明細"
+              title="點擊編輯分帳明細"
             >
-              ${formatSplitBadge(row)}
+              ${formatRowTotalSplitSummary(row)}
             </td>
 
             <td class="py-3 px-2 align-top">
@@ -2035,108 +2184,203 @@
           </tr>
         `;
 
+        if (isSubExpanded) {
+          if (subList.length === 0) {
+            desktopHtml += `
+              <tr class="bg-duck-50/60 border-b border-duck-100 text-xs">
+                <td colspan="3"></td>
+                <td colspan="5" class="px-2.5 py-2.5 text-slate-400 text-center">尚無小記帳，點擊下方按鈕新增（例如：飲料、周邊、零食）</td>
+              </tr>
+            `;
+          } else {
+            subList.forEach(se => {
+              const seShareMap = {};
+              (appState.members || []).forEach(m => { seShareMap[m] = 0; });
+              const seAmt = Number(se.amount) || 0;
+              if (seAmt > 0) {
+                if (se.splitMode === 'custom') {
+                  (se.participants || []).forEach(p => {
+                    if (seShareMap[p] !== undefined) seShareMap[p] += Number(se.shares?.[p]) || 0;
+                  });
+                } else {
+                  const seParts = (se.participants || []).filter(p => seShareMap[p] !== undefined);
+                  if (seParts.length > 0) {
+                    const shares = buildNormalizedShares(seAmt, 'equal', seParts, appState.members, null);
+                    seParts.forEach(p => { seShareMap[p] += shares[p] || 0; });
+                  }
+                }
+              }
+              const seEntries = (appState.members || [])
+                .map(m => ({ name: m, amount: seShareMap[m] || 0 }))
+                .filter(e => e.amount > 0);
+              const seSplitHtml = seEntries.length === 0
+                ? `<div class="text-xs text-slate-400">尚未分配</div>`
+                : `<div class="text-xs leading-snug space-y-0.5">${seEntries.map(e => `
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+                      <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
+                    </div>`).join('')}</div>`;
+
+              desktopHtml += `
+                <tr class="bg-duck-50/60 border-b border-duck-100 text-xs">
+                  <td colspan="3"></td>
+                  <td class="py-2.5 px-2.5 align-top">
+                    <div class="font-bold text-slate-800 break-words">${escapeHtml(se.title || '未命名項目')}</div>
+                  </td>
+                  <td class="py-2.5 px-2 align-top text-right">
+                    <div class="flex flex-col items-end gap-1">
+                      <div class="font-bold text-slate-900 tabular-nums">NT$ ${seAmt.toLocaleString()}</div>
+                      ${renderPaymentStatusBadge(se.paymentStatus, `setSubExpensePaymentStatus('${row.id}', '${se.id}', this.value)`, '小記帳付款狀態')}
+                    </div>
+                  </td>
+                  <td onclick="openSubExpenseModal('${row.id}', '${se.id}')" class="py-2.5 px-2 align-top cursor-pointer hover:bg-duck-100/70 transition break-words">
+                    ${seSplitHtml}
+                  </td>
+                  <td class="py-2.5 px-2 align-top text-slate-600 whitespace-pre-line break-words">
+                    ${se.note ? escapeHtml(se.note) : '<span class="text-slate-300">—</span>'}
+                  </td>
+                  <td class="py-2.5 px-1.5 align-top text-center">
+                    <div class="flex items-center justify-center gap-0.5">
+                      <button type="button" onclick="openSubExpenseModal('${row.id}', '${se.id}')" class="p-1.5 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 cursor-pointer inline-flex items-center justify-center" title="編輯小記帳" aria-label="編輯小記帳">${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
+                      <button type="button" onclick="deleteSubExpense('${row.id}', '${se.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 cursor-pointer inline-flex items-center justify-center" title="刪除小記帳" aria-label="刪除小記帳">${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            });
+          }
+
+          desktopHtml += `
+            <tr class="bg-duck-50/60 border-b border-duck-200">
+              <td colspan="3"></td>
+              <td colspan="5" class="px-2.5 py-2">
+                <button
+                  type="button"
+                  onclick="openSubExpenseModal('${row.id}')"
+                  class="w-full py-1.5 rounded-xl border border-dashed border-duck-400 bg-white/80 hover:bg-duck-100 text-xs font-bold text-duck-900 transition cursor-pointer"
+                >＋ 新增小記帳</button>
+              </td>
+            </tr>
+          `;
+        }
+
+        // ===== 手機版行程卡片（修復空白問題） =====
         mobileHtml += `
-          <div
-            data-mobile-card-id="${row.id}"
-            class="bg-white rounded-2xl border border-duck-200 p-4 shadow-2xs space-y-2.5 transition-all duration-150"
-          >
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
             <div class="flex items-start justify-between gap-2">
-              <div class="flex items-start gap-2 min-w-0 flex-1">
-                <div class="flex flex-col items-center gap-0.5 -ml-1.5 -mt-0.5 shrink-0 select-none">
-                  <button
-                    type="button"
-                    onclick="moveRowByOffset('${row.id}', -1)"
-                    ${idx === 0 ? 'disabled' : ''}
-                    class="w-7 h-6 rounded-md inline-flex items-center justify-center text-[11px] font-bold transition ${
-                      idx === 0
-                        ? 'text-slate-200 cursor-not-allowed'
-                        : 'text-slate-500 hover:text-slate-900 bg-duck-50 hover:bg-duck-200 active:bg-duck-300 border border-duck-200 cursor-pointer'
-                    }"
-                    title="向上移動一格"
-                    aria-label="向上移動"
-                  >▲</button>
-                  <button
-                    type="button"
-                    onclick="moveRowByOffset('${row.id}', 1)"
-                    ${idx === visibleRows.length - 1 ? 'disabled' : ''}
-                    class="w-7 h-6 rounded-md inline-flex items-center justify-center text-[11px] font-bold transition ${
-                      idx === visibleRows.length - 1
-                        ? 'text-slate-200 cursor-not-allowed'
-                        : 'text-slate-500 hover:text-slate-900 bg-duck-50 hover:bg-duck-200 active:bg-duck-300 border border-duck-200 cursor-pointer'
-                    }"
-                    title="向下移動一格"
-                    aria-label="向下移動"
-                  >▼</button>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap text-xs text-slate-500">
+                  <span class="font-bold text-slate-700">${escapeHtml(shortDate)} ${escapeHtml(wk)}</span>
+                  ${row.time ? `<span class="bg-duck-100 text-slate-700 px-1.5 py-0.5 rounded-md font-semibold">${escapeHtml(row.time)}</span>` : ''}
                 </div>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center flex-wrap gap-1.5 text-xs text-slate-500">
-                    <span
-                      onclick="startInlineEdit(this, '${row.id}', 'date')"
-                      class="font-semibold text-slate-700 cursor-pointer hover:bg-duck-100 rounded px-1 -ml-1 transition"
-                      title="點擊直接修改日期"
-                    >${escapeHtml(shortDate)} (${escapeHtml(wk)})</span>
-                    <span>· 🕒</span>
-                    <span
-                      onclick="startInlineEdit(this, '${row.id}', 'time')"
-                      class="cursor-pointer hover:bg-duck-100 rounded px-1 transition ${row.time ? 'text-slate-700 font-medium' : 'text-slate-400'}"
-                      title="點擊直接修改預估時間"
-                    >${row.time ? escapeHtml(row.time) : '填寫時間'}</span>
-                  </div>
-                  <div class="font-bold text-base text-slate-900 mt-0.5 flex items-center gap-1.5">
-                    <span
-                      onclick="startInlineEdit(this, '${row.id}', 'spot')"
-                      class="truncate cursor-pointer hover:bg-duck-100 rounded px-1 -ml-1 transition flex-1 min-w-0"
-                      title="點擊直接修改地點名稱"
-                    >${escapeHtml(row.spot || '未命名地點')}</span>
-                    <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" class="bg-duck-100 hover:bg-duck-300 text-slate-800 p-1 rounded-md shrink-0 transition inline-flex items-center justify-center" title="在 Google 地圖開啟" aria-label="在 Google 地圖開啟"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
-                  </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <h3 onclick="openRowModal('${row.id}')" class="font-black text-base text-slate-900 truncate cursor-pointer">${escapeHtml(row.spot || '未命名地點')}</h3>
+                  <a
+                    href="${escapeHtml(mapUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="p-1 rounded-lg bg-duck-100 text-slate-800 shrink-0 inline-flex items-center justify-center"
+                    aria-label="在 Google 地圖開啟"
+                  >${renderIcon('map-pin', 'w-3.5 h-3.5')}</a>
                 </div>
               </div>
-              <div class="text-right shrink-0">
-                <div class="flex items-center justify-end gap-1.5">
-                  ${renderPaymentStatusBadge(row.paymentStatus, `setRowPaymentStatus('${row.id}', this.value)`, '行程付款狀態')}
-                  <div
-                    onclick="startInlineEdit(this, '${row.id}', 'amount')"
-                    class="font-bold text-slate-900 text-sm cursor-pointer hover:bg-duck-100 rounded px-1 -mr-1 transition"
-                    title="點擊直接修改金額"
-                  >${amtFormatted}</div>
+
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <div class="flex items-center gap-1">
+                  <span class="font-black text-sm text-slate-900 tabular-nums">${amtFormatted}</span>
+                  <button
+                    type="button"
+                    onclick="toggleSubExpensesExpand(event, '${row.id}')"
+                    class="w-6 h-6 rounded-md bg-duck-100 hover:bg-duck-200 text-slate-700 inline-flex items-center justify-center text-xs font-bold cursor-pointer"
+                    aria-label="${isSubExpanded ? '收合小記帳' : '展開小記帳'}"
+                  >${isSubExpanded ? '▴' : '▾'}</button>
                 </div>
-                <div class="flex items-center justify-end gap-1 mt-1">
-                  <button onclick="openRowModal('${row.id}')" class="px-2 py-0.5 rounded bg-duck-100 text-xs font-semibold text-slate-800">編輯</button>
-                  <button onclick="deleteRow('${row.id}')" class="px-2 py-0.5 rounded bg-rose-50 text-xs font-semibold text-rose-600">刪除</button>
-                </div>
+                ${renderPaymentStatusBadge(row.paymentStatus, `setRowPaymentStatus('${row.id}', this.value)`, '行程付款狀態')}
               </div>
             </div>
 
-            <div
-              onclick="startInlineEdit(this, '${row.id}', 'content')"
-              class="text-xs whitespace-pre-line cursor-pointer hover:bg-duck-50 rounded-lg px-1.5 py-1 -mx-1.5 transition ${row.content ? 'text-slate-700' : 'text-slate-300'}"
-              title="點擊直接修改內容／安排"
-            >${row.content ? escapeHtml(row.content) : '點擊填寫內容／安排...'}</div>
+            ${row.content ? `<div class="text-xs text-slate-700 whitespace-pre-line break-words">${escapeHtml(row.content)}</div>` : ''}
 
-            <div
-              onclick="startInlineEdit(this, '${row.id}', 'note')"
-              class="text-xs whitespace-pre-line cursor-pointer hover:bg-duck-50 rounded-lg px-1.5 py-1 -mx-1.5 transition ${row.note ? 'text-slate-500' : 'text-slate-300'}"
-              title="點擊直接修改備註／待確認"
-            >${row.note ? escapeHtml(row.note) : '備註／待確認...'}</div>
+            <div class="pt-2 border-t border-slate-100">
+              ${formatRowTotalSplitSummary(row)}
+            </div>
 
-            <div
-              onclick="openRowModal('${row.id}')"
-              class="pt-1 border-t border-duck-100 flex items-center justify-between cursor-pointer hover:bg-duck-50/70 rounded-lg px-1 -mx-1 transition"
-              title="點擊調整墊付人與分帳明細"
-            >
-              ${formatSplitBadge(row)}
+            ${row.note ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-xl px-2.5 py-1.5 whitespace-pre-line break-words">備註：${escapeHtml(row.note)}</div>` : ''}
+
+            ${isSubExpanded ? `
+              <div class="bg-duck-50/70 border border-duck-200 rounded-xl p-2.5 space-y-2">
+                ${subList.length === 0
+                  ? `<div class="text-xs text-slate-400 text-center py-1">尚無小記帳</div>`
+                  : `<div class="divide-y divide-duck-200/70">
+                      ${subList.map(se => `
+                        <div class="flex items-center justify-between gap-2 py-1.5 text-xs">
+                          <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-800 truncate">${escapeHtml(se.title || '未命名項目')}</div>
+                            ${se.note ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(se.note)}</div>` : ''}
+                          </div>
+                          <span class="font-bold text-slate-900 tabular-nums shrink-0">$${(Number(se.amount) || 0).toLocaleString()}</span>
+                          <button type="button" onclick="openSubExpenseModal('${row.id}', '${se.id}')" class="p-1 rounded-lg hover:bg-duck-200 text-slate-600 cursor-pointer" title="編輯小記帳">${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
+                          <button type="button" onclick="deleteSubExpense('${row.id}', '${se.id}')" class="p-1 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 cursor-pointer" title="刪除小記帳">${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
+                        </div>
+                      `).join('')}
+                    </div>`
+                }
+                <button
+                  type="button"
+                  onclick="openSubExpenseModal('${row.id}')"
+                  class="w-full py-1.5 rounded-lg border border-dashed border-duck-400 bg-white text-xs font-bold text-duck-900 cursor-pointer"
+                >＋ 新增小記帳</button>
+              </div>
+            ` : ''}
+
+            <div class="flex items-center justify-between pt-1">
+              <div class="flex items-center gap-1">
+                ${idx > 0 ? `<button type="button" onclick="moveRowByOffset('${row.id}', -1)" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer">▲</button>` : ''}
+                ${idx < visibleRows.length - 1 ? `<button type="button" onclick="moveRowByOffset('${row.id}', 1)" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer">▼</button>` : ''}
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="openRowModal('${row.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-duck-100 hover:bg-duck-200 text-slate-800 text-xs font-bold cursor-pointer">${renderIcon('pencil', 'w-3 h-3')}編輯</button>
+                <button type="button" onclick="deleteRow('${row.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-rose-500 text-xs font-bold cursor-pointer">${renderIcon('trash-2', 'w-3 h-3')}刪除</button>
+              </div>
             </div>
           </div>
         `;
 
+        // ===== 兩站之間的交通連接列（對齊 GitHub 原始版，分帳明細僅顯示旅伴各自金額） =====
         if (idx < visibleRows.length - 1) {
           const nextRow = visibleRows[idx + 1];
           const tKey = getTransitKey(row, nextRow);
           const tData = getTransitData(tKey);
           const modeInfo = getTransportModeInfo(tData.mode);
-          const tAmtFormatted = `NT$ ${(Number(tData.amount) || 0).toLocaleString()}`;
+          const tAmt = Number(tData.amount) || 0;
+          const tAmtFormatted = `NT$ ${tAmt.toLocaleString()}`;
           const directionsUrl = buildTransitDirectionsUrl(row, nextRow, tData.mode);
+
+          const tShareMap = {};
+          (appState.members || []).forEach(m => { tShareMap[m] = 0; });
+          if (tAmt > 0) {
+            if (tData.splitMode === 'custom') {
+              (tData.participants || []).forEach(p => {
+                if (tShareMap[p] !== undefined) tShareMap[p] += Number(tData.shares?.[p]) || 0;
+              });
+            } else {
+              const tParts = (tData.participants || []).filter(p => tShareMap[p] !== undefined);
+              if (tParts.length > 0) {
+                const shares = buildNormalizedShares(tAmt, 'equal', tParts, appState.members, null);
+                tParts.forEach(p => { tShareMap[p] += shares[p] || 0; });
+              }
+            }
+          }
+          const tEntries = (appState.members || [])
+            .map(m => ({ name: m, amount: tShareMap[m] || 0 }))
+            .filter(e => e.amount > 0);
+          const tSplitHtml = tEntries.length === 0
+            ? `<div class="text-xs text-slate-400">尚未分配</div>`
+            : `<div class="text-xs leading-snug space-y-0.5">${tEntries.map(e => `
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-slate-700 truncate">${escapeHtml(e.name)}</span>
+                  <span class="font-bold text-slate-900 tabular-nums shrink-0">$${e.amount.toLocaleString()}</span>
+                </div>`).join('')}</div>`;
 
           desktopHtml += `
             <tr class="bg-slate-50 border-l-4 border-l-duck-500 hover:bg-duck-50/60 transition text-sm border-y border-slate-200">
@@ -2223,7 +2467,7 @@
                 class="py-2.5 px-2 align-middle cursor-pointer hover:bg-white transition break-words"
                 title="點擊編輯交通分帳"
               >
-                ${formatSplitBadge(tData)}
+                ${tSplitHtml}
               </td>
 
               <td class="py-2.5 px-2 align-middle">
@@ -2246,7 +2490,7 @@
             </tr>
           `;
 
-          const hasTransitDetails = Boolean(tData.content || tData.note || Number(tData.amount) > 0);
+          const hasTransitDetails = Boolean(tData.content || tData.note || tAmt > 0);
           const isTransitExpanded = expandedMobileTransitSet.has(tKey);
 
           mobileHtml += `
@@ -2341,7 +2585,7 @@
                   </div>
                   ${tData.content ? `<div class="text-slate-700 bg-white rounded-lg p-2 whitespace-pre-line break-words">${escapeHtml(tData.content)}</div>` : ''}
                   ${tData.note ? `<div class="text-slate-600 bg-white rounded-lg p-2 whitespace-pre-line break-words">📝 ${escapeHtml(tData.note)}</div>` : ''}
-                  <div class="bg-white rounded-lg p-2">${formatSplitBadge(tData)}</div>
+                  <div class="bg-white rounded-lg p-2">${tSplitHtml}</div>
                 </div>
               ` : ''}
             </article>
@@ -2591,7 +2835,7 @@
       closeAllTransitMenus();
       renderRowsAndTransits();
       persistData();
-      showToast(`已選擇交通方式：${chosen.icon} ${chosen.label}`);
+      showToast(`已選擇交通方式：${chosen.label}`);
 
       if (getGasUrl() && chosen.key !== 'plane' && fromRowId && toRowId) {
         autoEstimateTransitTime(null, transitKey, fromRowId, toRowId, true);
@@ -2773,7 +3017,6 @@
           }).join('');
           dd.classList.remove('hidden');
         } catch (_) {
-          // 網路或沙盒環境無法連線時靜默略過，不影響使用者正常自訂輸入
           closeSpotAutocomplete();
         }
       }, 450);
@@ -2853,6 +3096,7 @@
       );
 
       recalcRowSplitPreview();
+      renderRowModalSubExpenses(existing ? existing.id : null);
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -3089,7 +3333,8 @@
           payer,
           splitMode: currentSplitMode,
           participants,
-          shares
+          shares,
+          subExpenses: []
         });
       }
 
@@ -3348,7 +3593,6 @@
         if (pStatus === 'paid') {
           totalPaidStatusAmt += amt;
         } else {
-          // 未付款 (unpaid) + 估算額 (estimated)
           totalToBringAmt += amt;
         }
 
@@ -3373,7 +3617,10 @@
         }
       };
 
-      appState.rows.forEach(accumulateItem);
+      appState.rows.forEach(row => {
+        accumulateItem(row);
+        (Array.isArray(row.subExpenses) ? row.subExpenses : []).forEach(accumulateItem);
+      });
 
       for (let i = 0; i < appState.rows.length - 1; i++) {
         const key = getTransitKey(appState.rows[i], appState.rows[i + 1]);
@@ -3440,25 +3687,21 @@
         const pendingSum = transfers.reduce((acc, t) => acc + t.amount, 0);
         quickTransferEl.textContent = transfers.length > 0
           ? `待轉 NT$ ${pendingSum.toLocaleString()} ↓`
-          : '帳目已平衡 ↓';
+          : '已平衡 ✓';
       }
 
-      const settlementListEl = document.getElementById('settlementList');
-      if (settlementListEl) {
+      const listEl = document.getElementById('settlementList');
+      if (listEl) {
         if (transfers.length === 0) {
-          settlementListEl.innerHTML = `
-            <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-emerald-700 text-center">
-              ✓ 目前無需轉帳，帳目已平衡！
-            </div>
-          `;
+          listEl.innerHTML = `<div class="text-xs text-slate-400 bg-duck-50/60 border border-duck-100 rounded-xl px-3 py-2.5 text-center">目前帳目已平衡，無需轉帳 ✓</div>`;
         } else {
-          settlementListEl.innerHTML = transfers.map((t, idx) => `
+          listEl.innerHTML = transfers.map((t, i) => `
             <div class="flex items-center justify-between gap-2 bg-duck-50 border border-duck-200 rounded-xl px-3 py-2 text-xs">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="w-5 h-5 rounded-full bg-duck-300 text-slate-900 font-bold text-[11px] flex items-center justify-center shrink-0">${idx + 1}</span>
-                <span class="font-bold text-slate-800 truncate">${escapeHtml(t.from)}</span>
-                <span class="text-duck-700 font-bold shrink-0">➔</span>
-                <span class="font-bold text-slate-800 truncate">${escapeHtml(t.to)}</span>
+              <div class="flex items-center gap-1.5 min-w-0 font-bold text-slate-800">
+                <span class="w-5 h-5 rounded-full bg-duck-400 text-slate-900 inline-flex items-center justify-center text-[11px] shrink-0">${i + 1}</span>
+                <span class="truncate">${escapeHtml(t.from)}</span>
+                <span class="text-duck-800 shrink-0">➔</span>
+                <span class="truncate">${escapeHtml(t.to)}</span>
               </div>
               <span class="font-black text-slate-900 tabular-nums shrink-0">NT$ ${t.amount.toLocaleString()}</span>
             </div>
@@ -3494,23 +3737,18 @@
 
     function copySettlementText() {
       const transfers = window.__latestSettlementTransfers || [];
-      const totalEl = document.getElementById('summaryTotalSpent').textContent;
-      let lines = [
-        `🦆【${appState.title || '旅遊鴨'}】分帳結算`,
-        `💰 旅程總花費：${totalEl}`
+      const totalEl = document.getElementById('summaryTotalSpent');
+      const totalText = totalEl ? totalEl.textContent : 'NT$ 0';
+      const lines = [
+        `🦆 ${appState ? appState.title : '旅程'} 結算`,
+        `總花費：${totalText}`,
+        ...(transfers.length === 0
+          ? ['目前帳目已平衡，無需轉帳']
+          : transfers.map((t, i) => `${i + 1}. ${t.from} ➔ ${t.to}：NT$ ${t.amount.toLocaleString()}`))
       ];
-      if (transfers.length === 0) {
-        lines.push('✅ 目前無需轉帳，帳目已平衡！');
-      } else {
-        lines.push('⚡ 最少筆數轉帳建議：');
-        transfers.forEach((t, idx) => {
-          lines.push(`${idx + 1}. ${t.from} ➔ ${t.to}：NT$ ${t.amount.toLocaleString()}`);
-        });
-      }
-      copyToClipboard(lines.join('\n'), '已複製分帳結算結果，可直接貼到群組 📋');
+      copyToClipboard(lines.join('\n'), '已複製結算結果 📋');
     }
 
-    // ==================== 待辦清單 ====================
     function ensureTodosArray() {
       if (!appState) return [];
       if (!Array.isArray(appState.todos)) appState.todos = [];
@@ -3520,18 +3758,14 @@
     function renderTodoList() {
       const listEl = document.getElementById('todoListContainer');
       const badgeEl = document.getElementById('todoProgressBadge');
-      if (!listEl || !badgeEl) return;
+      if (!listEl) return;
 
       const todos = ensureTodosArray();
-      const doneCount = todos.filter(t => t.done).length;
-      badgeEl.textContent = `${doneCount} / ${todos.length}`;
+      const doneCount = todos.filter(t => t && t.done).length;
+      if (badgeEl) badgeEl.textContent = `${doneCount} / ${todos.length}`;
 
       if (todos.length === 0) {
-        listEl.innerHTML = `
-          <div class="text-xs text-slate-400 text-center py-4 bg-duck-50/50 border border-dashed border-duck-200 rounded-xl">
-            尚無待辦事項，在上方輸入即可新增 ✨
-          </div>
-        `;
+        listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">尚無待辦事項，輸入後按 Enter 新增</div>`;
         return;
       }
 
@@ -3643,6 +3877,299 @@
       showToast('已刪除待辦事項');
     }
 
+    function toggleMobileHamburgerMenu(e) {
+      if (e) e.stopPropagation();
+      const drawer = document.getElementById('mobileHamburgerDrawer');
+      if (!drawer) return;
+      drawer.classList.toggle('hidden');
+    }
+
+    function closeMobileHamburgerMenu() {
+      const drawer = document.getElementById('mobileHamburgerDrawer');
+      if (drawer) drawer.classList.add('hidden');
+    }
+
+    function scrollToPageTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    window.addEventListener('scroll', () => {
+      const btn = document.getElementById('scrollToTopBtn');
+      if (!btn) return;
+      const show = window.scrollY > 360 && currentRouteView === 'schedule';
+      btn.classList.toggle('opacity-0', !show);
+      btn.classList.toggle('pointer-events-none', !show);
+    }, { passive: true });
+
+    // ==================== 小記帳（母子集）彈窗與列表 ====================
+    function renderRowModalSubExpenses(rowId) {
+      const listEl = document.getElementById('rowModalSubExpenseList');
+      if (!listEl) return;
+      if (!rowId) {
+        listEl.innerHTML = `<div class="text-slate-400 text-center py-2">請先儲存此行程後，再新增小記帳。</div>`;
+        return;
+      }
+      const row = appState.rows.find(r => r.id === rowId);
+      const subs = row && Array.isArray(row.subExpenses) ? row.subExpenses : [];
+      if (subs.length === 0) {
+        listEl.innerHTML = `<div class="text-slate-400 text-center py-2">尚無小記帳</div>`;
+        return;
+      }
+      listEl.innerHTML = subs.map(se => `
+        <div class="flex items-center justify-between gap-2 bg-duck-50 border border-duck-200 rounded-xl px-3 py-2">
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-slate-800 truncate">${escapeHtml(se.title || '未命名項目')}</div>
+            <div class="text-[11px] text-slate-500">NT$ ${(Number(se.amount) || 0).toLocaleString()}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="openSubExpenseModal('${rowId}', '${se.id}')" class="p-1.5 rounded-lg hover:bg-duck-200 text-slate-600 cursor-pointer" title="編輯小記帳">${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
+            <button type="button" onclick="deleteSubExpense('${rowId}', '${se.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 cursor-pointer" title="刪除小記帳">${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
+          </div>
+        </div>
+      `).join('');
+      refreshIcons();
+    }
+
+    function openSubExpenseModalFromRowModal() {
+      const editId = document.getElementById('editRowId').value;
+      if (!editId) {
+        showToast('請先點擊「儲存行程」，再新增小記帳');
+        return;
+      }
+      openSubExpenseModal(editId);
+    }
+
+    function openSubExpenseModal(rowId, subId = null) {
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row) return;
+      if (!Array.isArray(row.subExpenses)) row.subExpenses = [];
+      const existing = subId ? row.subExpenses.find(s => s.id === subId) : null;
+
+      document.getElementById('subExpenseModalTitle').textContent = existing ? '編輯小記帳' : '新增小記帳';
+      document.getElementById('subParentRowId').value = rowId;
+      document.getElementById('editSubExpenseId').value = existing ? existing.id : '';
+      document.getElementById('sTitle').value = existing ? (existing.title || '') : '';
+      document.getElementById('sAmount').value = existing ? (Number(existing.amount) || 0) : 0;
+      document.getElementById('sPaymentStatus').value = existing ? normalizePaymentStatus(existing.paymentStatus) : 'estimated';
+      document.getElementById('sNote').value = existing ? (existing.note || '') : '';
+
+      const payerSelect = document.getElementById('sPayer');
+      const defaultPayer = existing && appState.members.includes(existing.payer) ? existing.payer : appState.members[0];
+      payerSelect.innerHTML = appState.members.map(m =>
+        `<option value="${escapeHtml(m)}" ${m === defaultPayer ? 'selected' : ''}>${escapeHtml(m)}</option>`
+      ).join('');
+
+      currentSubSplitMode = existing && existing.splitMode === 'custom' ? 'custom' : 'equal';
+      updateSubSplitModeButtons();
+
+      const selectedParticipants = existing && Array.isArray(existing.participants)
+        ? existing.participants.filter(p => appState.members.includes(p))
+        : [...appState.members];
+
+      renderSubParticipantInputs(selectedParticipants, existing ? existing.shares : null);
+      recalcSubSplitPreview();
+
+      const modal = document.getElementById('subExpenseModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSubExpenseModal() {
+      const modal = document.getElementById('subExpenseModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setSubSplitMode(mode) {
+      currentSubSplitMode = mode === 'custom' ? 'custom' : 'equal';
+      updateSubSplitModeButtons();
+      onSubAmountOrModeChange();
+    }
+
+    function updateSubSplitModeButtons() {
+      const eqBtn = document.getElementById('sModeEqualBtn');
+      const cuBtn = document.getElementById('sModeCustomBtn');
+      if (currentSubSplitMode === 'equal') {
+        eqBtn.className = 'px-2.5 py-1 rounded-lg bg-duck-500 text-slate-900 cursor-pointer';
+        cuBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 cursor-pointer';
+      } else {
+        cuBtn.className = 'px-2.5 py-1 rounded-lg bg-duck-500 text-slate-900 cursor-pointer';
+        eqBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 cursor-pointer';
+      }
+    }
+
+    function renderSubParticipantInputs(selectedList, existingShares) {
+      const container = document.getElementById('sParticipantsContainer');
+      const amt = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
+      const computedShares = buildNormalizedShares(amt, currentSubSplitMode, selectedList, appState.members, existingShares);
+      container.innerHTML = appState.members.map(m => {
+        const isChecked = selectedList.includes(m);
+        const val = isChecked ? (computedShares[m] || 0) : 0;
+        const safeIdPart = CSS.escape(m);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-1.5 border ${isChecked ? 'border-duck-300' : 'border-slate-200 opacity-60'}">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none flex-1 min-w-0">
+              <input
+                id="s_part_${safeIdPart}"
+                type="checkbox"
+                ${isChecked ? 'checked' : ''}
+                onchange="handleSubParticipantToggle()"
+                class="rounded border-slate-300 text-duck-600 focus:ring-duck-500"
+              />
+              <span class="truncate">${escapeHtml(m)}</span>
+            </label>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-[11px] text-slate-400">$</span>
+              <input
+                id="s_share_${safeIdPart}"
+                type="number"
+                min="0"
+                step="1"
+                value="${val}"
+                ${isChecked ? '' : 'disabled'}
+                oninput="recalcSubSplitPreview()"
+                class="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-right outline-none focus:border-duck-600 disabled:bg-slate-50"
+              />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleSubParticipantToggle() {
+      const amt = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
+      const checked = getCheckedParticipants('s_part_');
+      appState.members.forEach(m => {
+        const inp = document.getElementById(`s_share_${CSS.escape(m)}`);
+        if (inp) {
+          inp.disabled = !checked.includes(m);
+          if (!checked.includes(m)) inp.value = 0;
+        }
+      });
+      if (currentSubSplitMode === 'equal') {
+        const shares = buildNormalizedShares(amt, 'equal', checked, appState.members, null);
+        appState.members.forEach(m => {
+          const inp = document.getElementById(`s_share_${CSS.escape(m)}`);
+          if (inp) inp.value = shares[m] || 0;
+        });
+      }
+      recalcSubSplitPreview();
+    }
+
+    function onSubAmountOrModeChange() {
+      const amt = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
+      const checked = getCheckedParticipants('s_part_');
+      const shares = buildNormalizedShares(amt, currentSubSplitMode, checked, appState.members, collectCustomShares('s_share_'));
+      appState.members.forEach(m => {
+        const inp = document.getElementById(`s_share_${CSS.escape(m)}`);
+        if (inp) inp.value = shares[m] || 0;
+      });
+      recalcSubSplitPreview();
+    }
+
+    function toggleAllSubParticipants(selectAll) {
+      const checked = selectAll ? [...appState.members] : [];
+      renderSubParticipantInputs(checked, null);
+      recalcSubSplitPreview();
+    }
+
+    function recalcSubSplitPreview() {
+      const total = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
+      const checked = getCheckedParticipants('s_part_');
+      const summaryEl = document.getElementById('sSplitSummaryText');
+      const diffEl = document.getElementById('sSplitDiffText');
+      if (currentSubSplitMode === 'equal') {
+        const per = checked.length > 0 ? Math.round(total / checked.length) : 0;
+        summaryEl.textContent = `${checked.length} 人均分，每人約 NT$ ${per.toLocaleString()}`;
+        diffEl.textContent = '✓ 平均分攤';
+        diffEl.className = 'font-bold text-emerald-600';
+      } else {
+        const shares = collectCustomShares('s_share_');
+        const sum = appState.members.reduce((acc, m) => acc + (shares[m] || 0), 0);
+        summaryEl.textContent = `自訂加總：NT$ ${sum.toLocaleString()} / 總額 NT$ ${total.toLocaleString()}`;
+        if (sum === total) {
+          diffEl.textContent = '✓ 金額吻合';
+          diffEl.className = 'font-bold text-emerald-600';
+        } else {
+          const diff = sum - total;
+          diffEl.textContent = diff > 0 ? `超出 NT$ ${diff}` : `尚差 NT$ ${Math.abs(diff)}`;
+          diffEl.className = 'font-bold text-rose-600';
+        }
+      }
+    }
+
+    function saveSubExpenseForm(e) {
+      e.preventDefault();
+      const rowId = document.getElementById('subParentRowId').value;
+      const subId = document.getElementById('editSubExpenseId').value;
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row) return;
+      if (!Array.isArray(row.subExpenses)) row.subExpenses = [];
+
+      const title = document.getElementById('sTitle').value.trim();
+      const total = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
+      const paymentStatus = normalizePaymentStatus(document.getElementById('sPaymentStatus').value);
+      const payer = document.getElementById('sPayer').value || appState.members[0];
+      const note = document.getElementById('sNote').value.trim();
+      const participants = getCheckedParticipants('s_part_');
+
+      if (!title) {
+        showToast('請輸入小記帳品名');
+        document.getElementById('sTitle').focus();
+        return;
+      }
+
+      let shares;
+      if (currentSubSplitMode === 'custom') {
+        shares = collectCustomShares('s_share_');
+        const customSum = appState.members.reduce((acc, m) => acc + (shares[m] || 0), 0);
+        if (customSum !== total) {
+          showToast(`自訂分攤加總 (NT$ ${customSum}) 與金額 (NT$ ${total}) 不符`);
+          return;
+        }
+      } else {
+        shares = buildNormalizedShares(total, 'equal', participants, appState.members, null);
+      }
+
+      if (subId) {
+        const idx = row.subExpenses.findIndex(s => s.id === subId);
+        if (idx !== -1) {
+          row.subExpenses[idx] = { ...row.subExpenses[idx], title, amount: total, paymentStatus, payer, note, splitMode: currentSubSplitMode, participants, shares };
+        }
+      } else {
+        row.subExpenses.push({
+          id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          amount: total,
+          paymentStatus,
+          payer,
+          note,
+          splitMode: currentSubSplitMode,
+          participants,
+          shares
+        });
+      }
+
+      expandedSubExpensesSet.add(rowId);
+      closeSubExpenseModal();
+      renderRowModalSubExpenses(rowId);
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast(subId ? '已更新小記帳 ✅' : '已新增小記帳 🦆');
+    }
+
+    function deleteSubExpense(rowId, subId) {
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row || !Array.isArray(row.subExpenses)) return;
+      row.subExpenses = row.subExpenses.filter(s => s.id !== subId);
+      renderRowModalSubExpenses(rowId);
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast('已刪除小記帳');
+    }
+
     // ==================== 旅伴管理 ====================
     function openMemberModal() {
       renderMemberModalList();
@@ -3677,7 +4204,6 @@
               title="點擊直接修改旅伴名字"
             />
           </div>
-          <!-- 安全強化：改傳索引 idx，避免旅伴名稱內含引號造成 onclick XSS -->
           <button
             onclick="removeMemberByIndex(${idx})"
             class="text-xs text-rose-500 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 shrink-0 cursor-pointer"
@@ -3723,7 +4249,10 @@
         }
       };
 
-      appState.rows.forEach(migrateSplitItem);
+      appState.rows.forEach(row => {
+        migrateSplitItem(row);
+        (Array.isArray(row.subExpenses) ? row.subExpenses : []).forEach(migrateSplitItem);
+      });
       Object.values(appState.transits).forEach(migrateSplitItem);
 
       renderMemberModalList();
@@ -3743,7 +4272,6 @@
       }
 
       appState.members.push(name);
-      // 保留既有行程與交通的分帳設定，不自動將新旅伴加入舊項目以免打亂原均攤
       input.value = '';
       renderMemberModalList();
       renderAll();
@@ -3760,17 +4288,19 @@
       appState.members = appState.members.filter(m => m !== name);
       const fallbackPayer = appState.members[0];
 
+      const cleanItem = (item) => {
+        if (item.payer === name) item.payer = fallbackPayer;
+        item.participants = (item.participants || []).filter(p => p !== name);
+        item.shares = buildNormalizedShares(item.amount, item.splitMode, item.participants, appState.members, item.shares);
+      };
+
       appState.rows.forEach(r => {
-        if (r.payer === name) r.payer = fallbackPayer;
-        r.participants = (r.participants || []).filter(p => p !== name);
-        r.shares = buildNormalizedShares(r.amount, r.splitMode, r.participants, appState.members, r.shares);
+        cleanItem(r);
+        (Array.isArray(r.subExpenses) ? r.subExpenses : []).forEach(cleanItem);
       });
 
       Object.keys(appState.transits).forEach(k => {
-        const t = appState.transits[k];
-        if (t.payer === name) t.payer = fallbackPayer;
-        t.participants = (t.participants || []).filter(p => p !== name);
-        t.shares = buildNormalizedShares(t.amount, t.splitMode, t.participants, appState.members, t.shares);
+        cleanItem(appState.transits[k]);
       });
 
       renderMemberModalList();
@@ -4015,7 +4545,6 @@
       const cleaned = String(rawId || '').replace(/[^A-Za-z0-9_-]/g, '');
       return cleaned || fallback;
     }
-  
 
     function sanitizeDate(rawDate, fallback = '') {
       const s = String(rawDate || '').trim();
