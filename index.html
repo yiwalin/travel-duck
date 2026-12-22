@@ -1186,9 +1186,27 @@
         startDate,
         endDate,
         members,
-        rows,
+        rows: sortRowsByDateList(rows),
         transits
       };
+    }
+
+    // 依日期由早到晚穩定排序（同一天內保留使用者手動排列順序，不強制依時間排序）
+    function sortRowsByDateList(list) {
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((row, idx) => ({ row, idx }))
+        .sort((a, b) => {
+          const da = String(a.row.date || '9999-12-31');
+          const db = String(b.row.date || '9999-12-31');
+          if (da !== db) return da.localeCompare(db);
+          return a.idx - b.idx;
+        })
+        .map(item => item.row);
+    }
+
+    function sortRowsByDatePreservingOrder() {
+      appState.rows = sortRowsByDateList(appState.rows);
     }
 
     function saveAllLocalCaches() {
@@ -2543,7 +2561,10 @@
           const trimmed = inputEl.value.trim();
           if (trimmed) row.spot = trimmed;
         } else if (field === 'date') {
-          if (inputEl.value) row.date = inputEl.value;
+          if (inputEl.value) {
+            row.date = inputEl.value;
+            sortRowsByDatePreservingOrder();
+          }
         } else {
           row[field] = inputEl.value.trim();
         }
@@ -3138,6 +3159,7 @@
       }
 
       closeRowModal();
+      sortRowsByDatePreservingOrder();
       renderDateFilterBar();
       renderRowsAndTransits();
       renderSettlementPanel();
