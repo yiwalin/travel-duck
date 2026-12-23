@@ -56,6 +56,9 @@
       --td-warning-bg: #FFFBEB;
       --td-danger: #BE123C;
       --td-danger-bg: #FFF1F2;
+      --td-toast-bg: rgba(255, 232, 224, 0.96);
+      --td-toast-border: #F27957;
+      --td-toast-text: #7A2312;
       --td-radius-card: 1.25rem;
       --td-radius-control: 0.75rem;
       --td-btn-h: 2.75rem;
@@ -93,6 +96,13 @@
       font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
+    }
+    .td-toast {
+      background-color: var(--td-toast-bg);
+      border: 1px solid var(--td-toast-border);
+      color: var(--td-toast-text);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
   </style>
 </head>
@@ -969,10 +979,10 @@
 
   <!-- 輕量提示吐司 (Toast Message Box，取代 alert) -->
   <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-    <div id="toastMsg" class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+    <div id="toastMsg" class="td-toast text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
       <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-5 h-5 object-contain shrink-0" />
       <span id="toastText">已儲存</span>
-      <button id="toastUndoBtn" type="button" onclick="executeToastUndo()" class="hidden ml-1 px-2.5 py-0.5 rounded-full bg-duck-500 text-slate-900 text-xs font-bold cursor-pointer">復原</button>
+      <button id="toastUndoBtn" type="button" onclick="executeToastUndo()" class="hidden ml-1 px-2.5 py-0.5 rounded-full bg-orange-200 hover:bg-orange-300 text-orange-950 text-xs font-bold transition cursor-pointer">復原</button>
     </div>
   </div>
 
