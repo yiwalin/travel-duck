@@ -363,6 +363,52 @@
 
   <!-- ==================== 主內容區：單一旅程編輯視圖 (#/schedules/:id) ==================== -->
   <main id="scheduleWorkspaceView" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- 手機版：旅程日期區間設定（置於行程表上方，往下捲動即自然收離視線，不佔固定 Header） -->
+    <div class="md:hidden mb-3 bg-white rounded-2xl border border-duck-200 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 min-w-0 flex-1">
+        <i data-lucide="calendar" class="w-4 h-4 text-duck-800 shrink-0"></i>
+        <input
+          id="mobileStartDateInput"
+          type="date"
+          aria-label="旅程開始日期"
+          class="min-w-0 bg-duck-50/70 hover:bg-duck-100 border border-duck-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-duck-600 cursor-pointer"
+        />
+        <span class="text-slate-400 shrink-0">～</span>
+        <input
+          id="mobileEndDateInput"
+          type="date"
+          aria-label="旅程結束日期"
+          class="min-w-0 bg-duck-50/70 hover:bg-duck-100 border border-duck-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-duck-600 cursor-pointer"
+        />
+      </div>
+      <span id="mobileTripDaysBadge" class="bg-duck-200 text-slate-800 font-semibold px-2 py-0.5 rounded-full shrink-0"></span>
+    </div>
+
+    <!-- 旅程日期同步建議 Popover（行程日期區間與旅程設定不同步時顯示） -->
+    <div
+      id="tripDateSyncPopover"
+      role="status"
+      aria-live="polite"
+      class="hidden mb-3 bg-amber-50 border border-duck-400 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm"
+    >
+      <div class="flex items-center gap-2 min-w-0 flex-1 text-slate-800 font-semibold">
+        <i data-lucide="calendar-sync" class="w-4 h-4 text-duck-800 shrink-0"></i>
+        <span id="tripDateSyncText" class="break-words"></span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="dismissTripDateSync()"
+          class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+        >不用</button>
+        <button
+          type="button"
+          onclick="confirmTripDateSync()"
+          class="px-3 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 text-xs font-bold shadow-2xs transition cursor-pointer"
+        >同步更新</button>
+      </div>
+    </div>
+
     <!-- 手機版：預算與結算快速入口 -->
     <div class="lg:hidden mb-3">
       <button
@@ -1684,29 +1730,37 @@
           persistData();
         });
       }
-      const startInput = document.getElementById('startDateInput');
-      const endInput = document.getElementById('endDateInput');
-      if (startInput) {
-        startInput.addEventListener('change', () => {
-          if (!appState || currentRouteView !== 'schedule') return;
-          appState.startDate = startInput.value || getTodayStr();
-          if (appState.endDate && appState.endDate < appState.startDate) {
-            appState.endDate = appState.startDate;
-          }
-          renderHeader();
-          renderDateFilterBar();
-          persistData();
-        });
-      }
-      if (endInput) {
-        endInput.addEventListener('change', () => {
-          if (!appState || currentRouteView !== 'schedule') return;
-          appState.endDate = endInput.value || appState.startDate || getTodayStr();
-          renderHeader();
-          renderDateFilterBar();
-          persistData();
-        });
-      }
+      const applyStartDateChange = (val) => {
+        if (!appState || currentRouteView !== 'schedule') return;
+        appState.startDate = val || getTodayStr();
+        if (appState.endDate && appState.endDate < appState.startDate) {
+          appState.endDate = appState.startDate;
+        }
+        dismissTripDateSync();
+        renderHeader();
+        renderDateFilterBar();
+        persistData();
+      };
+      const applyEndDateChange = (val) => {
+        if (!appState || currentRouteView !== 'schedule') return;
+        appState.endDate = val || appState.startDate || getTodayStr();
+        if (appState.startDate && appState.endDate < appState.startDate) {
+          appState.startDate = appState.endDate;
+        }
+        dismissTripDateSync();
+        renderHeader();
+        renderDateFilterBar();
+        persistData();
+      };
+
+      ['startDateInput', 'mobileStartDateInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => applyStartDateChange(el.value));
+      });
+      ['endDateInput', 'mobileEndDateInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => applyEndDateChange(el.value));
+      });
     }
 
     // ==================== 初始化與資料持久化 ====================
@@ -1872,6 +1926,7 @@
       currentRouteView = 'schedule';
       const targetId = route.scheduleId;
       selectedDateFilter = 'ALL';
+      dismissTripDateSync();
 
       const isExistingLocal = Boolean(schedulesMap[targetId]);
       if (isExistingLocal) {
@@ -2021,6 +2076,10 @@
       document.getElementById('tripTitleInput').value = appState.title || '';
       document.getElementById('startDateInput').value = appState.startDate || '';
       document.getElementById('endDateInput').value = appState.endDate || '';
+      const mobStart = document.getElementById('mobileStartDateInput');
+      const mobEnd = document.getElementById('mobileEndDateInput');
+      if (mobStart) mobStart.value = appState.startDate || '';
+      if (mobEnd) mobEnd.value = appState.endDate || '';
       document.getElementById('memberCountBadge').textContent = appState.members.length;
       const mobileMenuMemberCount = document.getElementById('mobileMenuMemberCount');
       if (mobileMenuMemberCount) {
@@ -2036,6 +2095,8 @@
         daysText = diffDays > 0 ? `${diffDays} 天行程` : '1 天行程';
       }
       daysBadge.textContent = daysText;
+      const mobDaysBadge = document.getElementById('mobileTripDaysBadge');
+      if (mobDaysBadge) mobDaysBadge.textContent = daysText;
 
       const chipsContainer = document.getElementById('headerMemberChips');
       if (appState.members.length === 0) {
@@ -2045,6 +2106,61 @@
           return `<span class="px-2 py-0.5 rounded-full border font-medium bg-duck-100 text-slate-800 border-duck-300">${escapeHtml(m)}</span>`;
         }).join('');
       }
+    }
+
+    let pendingTripDateSync = null;
+
+    function getActualRowDateRange() {
+      if (!appState || !Array.isArray(appState.rows)) return null;
+      const validDates = appState.rows
+        .map(r => sanitizeDate(r && r.date))
+        .filter(Boolean)
+        .sort();
+      if (validDates.length === 0) return null;
+      return { min: validDates[0], max: validDates[validDates.length - 1] };
+    }
+
+    function formatShortDateRangeLabel(minDate, maxDate) {
+      const fmt = (d) => d ? d.slice(5).replace('-', '/') : '';
+      return minDate === maxDate ? fmt(minDate) : `${fmt(minDate)} ～ ${fmt(maxDate)}`;
+    }
+
+    function checkTripDateSyncSuggestion() {
+      const pop = document.getElementById('tripDateSyncPopover');
+      const txt = document.getElementById('tripDateSyncText');
+      if (!pop || !txt) return;
+
+      const actual = getActualRowDateRange();
+      if (!actual || (actual.min === appState.startDate && actual.max === appState.endDate)) {
+        pendingTripDateSync = null;
+        pop.classList.add('hidden');
+        return;
+      }
+
+      pendingTripDateSync = actual;
+      const rangeLabel = formatShortDateRangeLabel(actual.min, actual.max);
+      txt.textContent = `要將旅程日期同步更新為 ${rangeLabel} 嗎？`;
+      pop.classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function confirmTripDateSync() {
+      if (!pendingTripDateSync || !appState) return;
+      appState.startDate = pendingTripDateSync.min;
+      appState.endDate = pendingTripDateSync.max;
+      pendingTripDateSync = null;
+      const pop = document.getElementById('tripDateSyncPopover');
+      if (pop) pop.classList.add('hidden');
+      renderHeader();
+      renderDateFilterBar();
+      renderRowsAndTransits();
+      persistData();
+    }
+
+    function dismissTripDateSync() {
+      pendingTripDateSync = null;
+      const pop = document.getElementById('tripDateSyncPopover');
+      if (pop) pop.classList.add('hidden');
     }
 
     function getDateListInRange() {
@@ -2884,6 +3000,7 @@
         renderRowsAndTransits();
         renderSettlementPanel();
         persistData();
+        if (field === 'date') checkTripDateSyncSuggestion();
       };
 
       inputEl.addEventListener('blur', commitEdit);
@@ -3538,6 +3655,7 @@
       renderRowsAndTransits();
       renderSettlementPanel();
       persistData();
+      checkTripDateSyncSuggestion();
       showToast(editId ? '已更新行程與分帳 ✅' : '已新增行程地點 ✅');
     }
 
@@ -3565,6 +3683,7 @@
         renderRowsAndTransits();
         renderSettlementPanel();
         persistData();
+        checkTripDateSyncSuggestion();
         showToast('已刪除行程');
       });
     }
