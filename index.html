@@ -765,7 +765,42 @@
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">選擇交通方式</label>
-          <div id="tModeSelector" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+          <div id="tModeSelector" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
+        </div>
+
+        <!-- 計程車車資估算區塊（僅選擇「計程車」時顯示） -->
+        <div id="tTaxiEstimateBox" class="hidden bg-amber-50/70 rounded-2xl p-3.5 border border-duck-300 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-slate-800 shrink-0">
+                <i data-lucide="car-taxi-front" class="w-4 h-4 text-duck-800"></i>
+                <span>計程車車資估算</span>
+              </span>
+              <select
+                id="tTaxiRegion"
+                onchange="renderTaxiEstimateUI()"
+                aria-label="選擇計程車費率地區"
+                class="rounded-lg border border-duck-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 outline-none focus:border-duck-600 cursor-pointer"
+              >
+                <option value="tw">台灣（NT$）</option>
+                <option value="other" disabled>其他國家待更新喔~</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onclick="fetchTaxiEstimateInModal()"
+              class="min-h-[34px] px-3 py-1 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer shrink-0"
+            >
+              <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+              <span>重新估價</span>
+            </button>
+          </div>
+          <div id="tTaxiEstimateResult" class="text-xs text-slate-600">
+            選擇計程車後會自動向 Google 地圖估算參考區間。
+          </div>
+          <p class="text-[11px] text-amber-800/90 leading-snug">
+            僅供大致參考，未考慮夜間加成、塞車停等、叫車服務費與過路費等額外費率情況。
+          </p>
         </div>
 
         <div class="space-y-3">
@@ -800,7 +835,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">交通費用 (NT$)</label>
-              <input id="tAmount" type="number" min="0" step="1" value="0" oninput="setTransitSplitMode(currentTransitSplitMode)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold focus:border-duck-600 outline-none" />
+              <input id="tAmount" type="number" min="0" step="1" value="0" oninput="currentTransitAmountRange = null; setTransitSplitMode(currentTransitSplitMode)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold focus:border-duck-600 outline-none" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">付款狀態</label>
@@ -979,10 +1014,92 @@
       { key: 'plane', label: '飛機', icon: 'plane' },
       { key: 'transit', label: '公共運輸', icon: 'train-front' },
       { key: 'car', label: '汽車', icon: 'car' },
+      { key: 'taxi', label: '計程車', icon: 'car-taxi-front' },
       { key: 'scooter', label: '機車', icon: 'motorbike' },
       { key: 'bike', label: '腳踏車', icon: 'bike' },
       { key: 'walk', label: '走路', icon: 'footprints' }
     ];
+
+    // 簡易計程車費率表（預留未來擴充其他國家與幣別）
+    const TAXI_FARE_REGIONS = {
+      tw: {
+        label: '台灣（NT$）',
+        currency: 'NT$',
+        baseMeters: 1250,
+        baseFare: 85,
+        stepMeters: 200,
+        stepFare: 5
+      }
+    };
+
+    function estimateTaxiFareRange(distanceMeters, regionKey = 'tw') {
+      const dist = Number(distanceMeters);
+      if (!Number.isFinite(dist) || dist <= 0) return null;
+      const rate = TAXI_FARE_REGIONS[regionKey] || TAXI_FARE_REGIONS.tw;
+      const extra = dist > rate.baseMeters
+        ? Math.ceil((dist - rate.baseMeters) / rate.stepMeters) * rate.stepFare
+        : 0;
+      const baseTotal = rate.baseFare + extra;
+      const round5 = (n) => Math.max(rate.baseFare, Math.round(n / 5) * 5);
+      return {
+        region: regionKey,
+        currency: rate.currency,
+        distanceMeters: Math.round(dist),
+        distanceKm: (dist / 1000).toFixed(1),
+        min: round5(baseTotal * 0.9),
+        max: round5(baseTotal * 1.15),
+        suggested: round5(baseTotal)
+      };
+    }
+
+    function parseDistanceMetersFromResponse(data) {
+      if (!data || typeof data !== 'object') return 0;
+      const raw = Number(data.distanceMeters ?? data.distanceValue ?? 0);
+      if (Number.isFinite(raw) && raw > 0) return raw;
+      const txt = String(data.distanceText || '').trim();
+      const kmMatch = txt.match(/([\d.,]+)\s*(?:km|公里)/i);
+      if (kmMatch) return Math.round(parseFloat(kmMatch[1].replace(/,/g, '')) * 1000);
+      const mMatch = txt.match(/([\d.,]+)\s*(?:m|公尺)/i);
+      if (mMatch) return Math.round(parseFloat(mMatch[1].replace(/,/g, '')));
+      return 0;
+    }
+
+    // 待確認的計程車參考區間草稿（以 tKey 為鍵，不覆蓋原資料直到使用者確認）
+    const pendingTaxiDrafts = {};
+
+    function formatTransitAmountDisplay(tData) {
+      const r = tData && tData.amountRange;
+      if (r && Number(r.max) > Number(r.min) && Number(r.max) > 0) {
+        return `NT$ ${Number(r.min).toLocaleString()} – ${Number(r.max).toLocaleString()}`;
+      }
+      return `NT$ ${(Number(tData && tData.amount) || 0).toLocaleString()}`;
+    }
+
+    function confirmTaxiDraft(e, transitKey) {
+      if (e) e.stopPropagation();
+      const draft = pendingTaxiDrafts[transitKey];
+      if (!draft) return;
+      const tData = getTransitData(transitKey);
+      const maxAmt = Math.max(0, Math.round(Number(draft.max) || 0));
+      const minAmt = Math.max(0, Math.round(Number(draft.min) || 0));
+      tData.amount = maxAmt;
+      tData.amountRange = { min: minAmt, max: maxAmt };
+      if (draft.distanceMeters) tData.distanceMeters = draft.distanceMeters;
+      if (tData.splitMode !== 'custom') {
+        tData.shares = buildNormalizedShares(maxAmt, 'equal', tData.participants || [], appState.members, null);
+      }
+      appState.transits[transitKey] = tData;
+      delete pendingTaxiDrafts[transitKey];
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+    }
+
+    function cancelTaxiDraft(e, transitKey) {
+      if (e) e.stopPropagation();
+      delete pendingTaxiDrafts[transitKey];
+      renderRowsAndTransits();
+    }
 
     function renderIcon(name, className = 'w-4 h-4') {
       return `<i data-lucide="${escapeHtml(name)}" class="${className}"></i>`;
@@ -2353,7 +2470,8 @@
           const tData = getTransitData(tKey);
           const modeInfo = getTransportModeInfo(tData.mode);
           const tAmt = Number(tData.amount) || 0;
-          const tAmtFormatted = `NT$ ${tAmt.toLocaleString()}`;
+          const tAmtFormatted = formatTransitAmountDisplay(tData);
+          const taxiDraft = pendingTaxiDrafts[tKey] || null;
           const directionsUrl = buildTransitDirectionsUrl(row, nextRow, tData.mode);
 
           const tShareMap = {};
@@ -2449,13 +2567,33 @@
                 >${tData.content ? escapeHtml(tData.content) : '<span class="text-slate-300">路線／班次安排...</span>'}</div>
               </td>
 
-              <td class="py-3 px-2.5 align-middle text-right">
+              <td class="py-3 px-2.5 align-middle text-right relative">
                 <div class="flex flex-col items-end gap-1">
-                  <div
-                    onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
-                    class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums transition inline-block"
-                    title="點擊直接修改交通費用"
-                  >${tAmtFormatted}</div>
+                  ${taxiDraft ? `
+                    <div
+                      class="rounded-lg px-2 py-1 border border-dashed border-duck-600 bg-amber-50 text-amber-900 font-bold text-xs tabular-nums whitespace-nowrap"
+                      title="待確認的計程車參考區間（計算以最高金額 NT$ ${taxiDraft.max.toLocaleString()} 計）"
+                    >${taxiDraft.currency} ${taxiDraft.min.toLocaleString()} – ${taxiDraft.max.toLocaleString()}</div>
+                    <div
+                      onclick="event.stopPropagation()"
+                      class="absolute right-1 top-full mt-1 z-40 w-56 bg-white border border-duck-400 rounded-2xl shadow-xl p-3 text-left space-y-2"
+                    >
+                      <div class="text-xs font-bold text-slate-800">套用計程車參考區間？</div>
+                      <div class="text-[11px] text-slate-600 leading-snug">
+                        預估約 ${taxiDraft.distanceKm} km，顯示 <span class="font-bold text-slate-900">${taxiDraft.currency} ${taxiDraft.min.toLocaleString()} – ${taxiDraft.max.toLocaleString()}</span>；預算與分帳以最高 <span class="font-bold text-slate-900">${taxiDraft.currency} ${taxiDraft.max.toLocaleString()}</span> 計算。
+                      </div>
+                      <div class="flex items-center justify-end gap-1.5 pt-0.5">
+                        <button type="button" onclick="cancelTaxiDraft(event, '${tKey}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">取消</button>
+                        <button type="button" onclick="confirmTaxiDraft(event, '${tKey}')" class="px-2.5 py-1 rounded-lg bg-duck-500 hover:bg-duck-600 text-slate-900 text-xs font-bold cursor-pointer">確認帶入</button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div
+                      onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
+                      class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums transition inline-block"
+                      title="${tData.amountRange && Number(tData.amountRange.max) > Number(tData.amountRange.min) ? `區間預算以最高 NT$ ${tAmt.toLocaleString()} 計算（點擊手動修改）` : '點擊直接修改交通費用'}"
+                    >${tAmtFormatted}</div>
+                  `}
                   ${renderPaymentStatusBadge(tData.paymentStatus, `setTransitPaymentStatus('${tKey}', this.value)`, '交通付款狀態')}
                 </div>
               </td>
@@ -2555,8 +2693,12 @@
 
               <!-- 費用與展開詳細資訊切換 -->
               <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-sm font-bold text-slate-900 tabular-nums">${tAmtFormatted}</span>
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  ${taxiDraft ? `
+                    <span class="text-xs font-bold text-amber-900 bg-amber-50 border border-dashed border-duck-600 rounded-lg px-2 py-0.5 tabular-nums">${taxiDraft.currency} ${taxiDraft.min.toLocaleString()} – ${taxiDraft.max.toLocaleString()}</span>
+                  ` : `
+                    <span class="text-sm font-bold text-slate-900 tabular-nums">${tAmtFormatted}</span>
+                  `}
                   ${hasTransitDetails ? `
                     <button
                       type="button"
@@ -2573,6 +2715,18 @@
                   class="min-h-[38px] px-3 rounded-xl bg-white hover:bg-duck-100 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer shrink-0"
                 >編輯</button>
               </div>
+
+              ${taxiDraft ? `
+                <div onclick="event.stopPropagation()" class="bg-amber-50 border border-duck-400 rounded-xl p-2.5 space-y-2 text-xs">
+                  <div class="text-slate-700 leading-snug">
+                    是否套用計程車參考區間（約 ${taxiDraft.distanceKm} km）？計算以最高 <span class="font-bold text-slate-900">${taxiDraft.currency} ${taxiDraft.max.toLocaleString()}</span> 計。
+                  </div>
+                  <div class="flex items-center justify-end gap-1.5">
+                    <button type="button" onclick="cancelTaxiDraft(event, '${tKey}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold cursor-pointer">取消</button>
+                    <button type="button" onclick="confirmTaxiDraft(event, '${tKey}')" class="px-2.5 py-1 rounded-lg bg-duck-500 text-slate-900 font-bold cursor-pointer">確認帶入</button>
+                  </div>
+                </div>
+              ` : ''}
 
               <!-- 預設收合的長篇訂單資訊與備註 -->
               ${hasTransitDetails && isTransitExpanded ? `
@@ -2776,6 +2930,7 @@
         if (field === 'amount') {
           const newAmt = Math.max(0, Math.round(Number(inputEl.value) || 0));
           tData.amount = newAmt;
+          tData.amountRange = null;
           if (tData.splitMode !== 'custom') {
             tData.shares = buildNormalizedShares(newAmt, 'equal', tData.participants || [], appState.members, null);
           } else {
@@ -2833,7 +2988,12 @@
       closeAllTransitMenus();
       renderRowsAndTransits();
       persistData();
-      showToast(`已選擇交通方式：${chosen.label}`);
+
+      if (chosen.key === 'taxi') {
+        showToast('車資僅供大致參考，未考慮夜間加成、塞車停等與各額外費率情況');
+      } else {
+        showToast(`已選擇交通方式：${chosen.label}`);
+      }
 
       if (getGasUrl() && chosen.key !== 'plane' && fromRowId && toRowId) {
         autoEstimateTransitTime(null, transitKey, fromRowId, toRowId, true);
@@ -2869,19 +3029,35 @@
         return;
       }
 
-      showToast(`正在向 Google 地圖查詢「${originLabel || origin} ➔ ${destLabel || destination}」預估時間...`);
+      const apiMode = tData.mode === 'taxi' ? 'car' : tData.mode;
+      if (tData.mode !== 'taxi') {
+        showToast(`正在向 Google 地圖查詢「${originLabel || origin} ➔ ${destLabel || destination}」預估時間...`);
+      }
       try {
-        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${encodeURIComponent(tData.mode)}`;
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${encodeURIComponent(apiMode)}`;
         const res = await fetch(queryUrl, { method: 'GET' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
 
         if (data && data.ok && data.durationText) {
           tData.duration = data.durationText;
+          const distMeters = parseDistanceMetersFromResponse(data);
+          if (distMeters > 0) {
+            tData.distanceMeters = distMeters;
+          }
           appState.transits[transitKey] = tData;
           renderRowsAndTransits();
           persistData();
-          showToast(`已自動填入預估時間：${data.durationText} ⚡`);
+
+          if (tData.mode === 'taxi') {
+            const est = estimateTaxiFareRange(tData.distanceMeters, 'tw');
+            if (est) {
+              pendingTaxiDrafts[transitKey] = est;
+              renderRowsAndTransits();
+            }
+          } else {
+            showToast(`已自動填入預估時間：${data.durationText} ⚡`);
+          }
         } else {
           const errMsg = (data && data.error) ? data.error : '無法取得路線時間';
           showToast(errMsg);
@@ -2917,16 +3093,26 @@
         return;
       }
 
+      const apiMode = currentTransitModeKey === 'taxi' ? 'car' : currentTransitModeKey;
       showToast('正在向 Google 地圖查詢預估時間...');
       try {
-        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${encodeURIComponent(currentTransitModeKey)}`;
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${encodeURIComponent(apiMode)}`;
         const res = await fetch(queryUrl, { method: 'GET' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && data.ok && data.durationText) {
           const durInput = document.getElementById('tDuration');
           if (durInput) durInput.value = data.durationText;
-          showToast(`已自動填入預估時間：${data.durationText} ⚡`);
+          const distMeters = parseDistanceMetersFromResponse(data);
+          if (distMeters > 0) {
+            currentTransitDistanceMeters = distMeters;
+          }
+          if (currentTransitModeKey === 'taxi') {
+            renderTaxiEstimateUI();
+            showToast('車資僅供大致參考，未考慮夜間加成、塞車停等與各額外費率情況');
+          } else {
+            showToast(`已自動填入預估時間：${data.durationText} ⚡`);
+          }
         } else {
           showToast((data && data.error) ? data.error : '無法取得路線時間');
         }
@@ -3394,7 +3580,12 @@
       document.getElementById('tPaymentStatus').value = normalizePaymentStatus(tData.paymentStatus);
 
       currentTransitModeKey = tData.mode || 'car';
+      currentTransitDistanceMeters = Number(tData.distanceMeters) || 0;
+      currentTransitAmountRange = (tData.amountRange && Number(tData.amountRange.max) > Number(tData.amountRange.min))
+        ? { min: Number(tData.amountRange.min), max: Number(tData.amountRange.max) }
+        : null;
       renderTransitModeSelector();
+      toggleTaxiEstimateBox();
 
       const payerSelect = document.getElementById('tPayer');
       const defaultPayer = appState.members.includes(tData.payer) ? tData.payer : appState.members[0];
@@ -3452,9 +3643,113 @@
       refreshIcons();
     }
 
+    let currentTransitDistanceMeters = 0;
+    let currentTransitAmountRange = null;
+
+    function toggleTaxiEstimateBox() {
+      const box = document.getElementById('tTaxiEstimateBox');
+      if (!box) return;
+      const isTaxi = currentTransitModeKey === 'taxi';
+      box.classList.toggle('hidden', !isTaxi);
+      if (isTaxi) renderTaxiEstimateUI();
+    }
+
+    function renderTaxiEstimateUI() {
+      const resultEl = document.getElementById('tTaxiEstimateResult');
+      if (!resultEl) return;
+      const regionSel = document.getElementById('tTaxiRegion');
+      const regionKey = (regionSel && TAXI_FARE_REGIONS[regionSel.value]) ? regionSel.value : 'tw';
+      const est = estimateTaxiFareRange(currentTransitDistanceMeters, regionKey);
+      if (!est) {
+        resultEl.innerHTML = `<span class="text-slate-500">尚未取得此段路線距離，請點擊「重新估價」或確認後端已回傳 distanceMeters。</span>`;
+        return;
+      }
+      resultEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-duck-200 px-3 py-2">
+          <div class="text-xs text-slate-700 leading-snug">
+            <div>預估距離約 <span class="font-bold text-slate-900">${est.distanceKm} km</span></div>
+            <div>參考區間：<span class="font-black text-slate-900 tabular-nums">${est.currency} ${est.min.toLocaleString()} – ${est.max.toLocaleString()}</span></div>
+            <div class="text-[11px] text-slate-500">計算時以最高金額 ${est.currency} ${est.max.toLocaleString()} 計</div>
+          </div>
+          <button
+            type="button"
+            onclick="applyTaxiEstimate(${est.min}, ${est.max})"
+            class="min-h-[34px] px-3 py-1.5 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 text-xs font-bold shrink-0 transition cursor-pointer"
+          >帶入區間</button>
+        </div>
+      `;
+    }
+
+    function applyTaxiEstimate(minAmt, maxAmt) {
+      const inp = document.getElementById('tAmount');
+      if (!inp) return;
+      const min = Math.max(0, Math.round(Number(minAmt) || 0));
+      const max = Math.max(0, Math.round(Number(maxAmt) || 0));
+      inp.value = max;
+      currentTransitAmountRange = max > min ? { min, max } : null;
+      setTransitSplitMode(currentTransitSplitMode);
+    }
+
+    async function fetchTaxiEstimateInModal() {
+      const transitKey = document.getElementById('editTransitKey').value;
+      const parts = transitKey.split('__TO__');
+      if (parts.length !== 2) return;
+
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        showToast('尚未設定開發者雲端服務，無法自動估算車資');
+        return;
+      }
+
+      const fromRow = appState.rows.find(r => r.id === parts[0]);
+      const toRow = appState.rows.find(r => r.id === parts[1]);
+      const origin = getBestDirectionParam(fromRow);
+      const destination = getBestDirectionParam(toRow);
+      if (!origin || !destination) {
+        showToast('上下行程需填寫地點名稱才能估算計程車資');
+        return;
+      }
+
+      const resultEl = document.getElementById('tTaxiEstimateResult');
+      if (resultEl) resultEl.innerHTML = `<span class="text-slate-500">正在向 Google 地圖查詢距離並估算車資...</span>`;
+      showToast('車資僅供大致參考，未考慮夜間加成、塞車停等與各額外費率情況');
+
+      try {
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=directions&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=car`;
+        const res = await fetch(queryUrl, { method: 'GET' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          if (data.durationText) {
+            const durInput = document.getElementById('tDuration');
+            if (durInput && !durInput.value.trim()) durInput.value = data.durationText;
+          }
+          const distMeters = parseDistanceMetersFromResponse(data);
+          if (distMeters > 0) {
+            currentTransitDistanceMeters = distMeters;
+            renderTaxiEstimateUI();
+          } else if (resultEl) {
+            resultEl.innerHTML = `<span class="text-amber-800">目前後端尚未回傳路線距離（distanceMeters），請先更新 Apps Script 即可啟用自動計程車估價。</span>`;
+          }
+        } else if (resultEl) {
+          resultEl.innerHTML = `<span class="text-rose-600">${escapeHtml((data && data.error) ? data.error : '無法取得路線資訊')}</span>`;
+        }
+      } catch (_) {
+        if (resultEl) resultEl.innerHTML = `<span class="text-rose-600">查詢路線距離失敗，請稍後再試。</span>`;
+      }
+    }
+
     function selectTransitMode(modeKey) {
       currentTransitModeKey = modeKey;
       renderTransitModeSelector();
+      toggleTaxiEstimateBox();
+      if (modeKey === 'taxi') {
+        if (currentTransitDistanceMeters > 0) {
+          showToast('車資僅供大致參考，未考慮夜間加成、塞車停等與各額外費率情況');
+        } else {
+          fetchTaxiEstimateInModal();
+        }
+      }
     }
 
     function setTransitSplitMode(mode) {
@@ -3547,7 +3842,9 @@
         payer,
         splitMode: currentTransitSplitMode,
         participants,
-        shares
+        shares,
+        distanceMeters: currentTransitDistanceMeters || 0,
+        amountRange: currentTransitAmountRange
       };
 
       closeTransitModal();
