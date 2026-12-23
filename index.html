@@ -56,9 +56,9 @@
       --td-warning-bg: #FFFBEB;
       --td-danger: #BE123C;
       --td-danger-bg: #FFF1F2;
-      --td-toast-bg: rgba(255, 232, 224, 0.96);
-      --td-toast-border: #F27957;
-      --td-toast-text: #7A2312;
+      --td-toast-bg: #FFFFFF;
+      --td-toast-border: #E67700;
+      --td-toast-text: #E67700;
       --td-radius-card: 1.25rem;
       --td-radius-control: 0.75rem;
       --td-btn-h: 2.75rem;
@@ -1647,7 +1647,8 @@
         rows,
         transits,
         todos,
-        _isLocalDraft: Boolean(s._isLocalDraft)
+        _isLocalDraft: Boolean(s._isLocalDraft),
+        _lastSyncedUpdatedAt: Number(s._lastSyncedUpdatedAt) || 0
       };
     }
 
@@ -1705,9 +1706,188 @@
       saveAllLocalCaches();
     }
 
+    function scheduleGasSync(delayMs = 1200) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl || !appState || !appState.id) return;
+      if (!Array.isArray(appState.rows) || appState.rows.length === 0) {
+        clearTimeout(gasSyncTimer);
+        updateSyncIndicator('idle', '草稿（新增行程後同步）');
+        return;
+      }
+      clearTimeout(gasSyncTimer);
+      updateSyncIndicator('syncing', '準備同步雲端...');
+      const snapshotId = appState.id;
+      gasSyncTimer = setTimeout(() => {
+        const target = (appState && appState.id === snapshotId) ? appState : schedulesMap[snapshotId];
+        if (target) pushScheduleToSheet(target);
+      }, delayMs);
+    }
+
+    let pendingConflictRemote = null;
+
+    function openConflictModal(remoteSchedule) {
+      pendingConflictRemote = remoteSchedule;
+      const modal = document.getElementById('conflictModal');
+      const desc = document.getElementById('conflictDescText');
+      if (desc && remoteSchedule && remoteSchedule.updatedAt) {
+        const remoteTime = new Date(Number(remoteSchedule.updatedAt)).toLocaleString('zh-TW', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+        const localTime = (appState && appState.updatedAt)
+          ? new Date(Number(appState.updatedAt)).toLocaleString('zh-TW', {
+              month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+            })
+          : '';
+        desc.textContent = `偵測到雲端（${remoteTime}）與本機${localTime ? `（${localTime}）` : ''}各有不同修改，若直接儲存將會覆蓋雲端進度。`;
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      updateSyncIndicator('error', '偵測到版本衝突');
+    }
+
+    function closeConflictModal() {
+      const modal = document.getElementById('conflictModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      pendingConflictRemote = null;
+    }
+
+    (function bindConflictModalButtons() {
+      const loadBtn = document.getElementById('conflictLoadBtn');
+      const forceBtn = document.getElementById('conflictForceBtn');
+      if (loadBtn) {
+        loadBtn.addEventListener('click', () => {
+          const remote = pendingConflictRemote;
+          closeConflictModal();
+          if (!remote) return;
+          const safeId = sanitizeId(remote.id);
+          remote._lastSyncedUpdatedAt = Number(remote.updatedAt) || Date.now();
+          appState = remote;
+          schedulesMap[safeId] = appState;
+          lastSyncedUpdatedAt = remote._lastSyncedUpdatedAt;
+          recordScheduleInHistory(appState);
+          saveAllLocalCaches();
+          renderAll();
+          updateSyncIndicator('ok', '已同步雲端');
+          showToast('已載入雲端版本 ☁️');
+        });
+      }
+      if (forceBtn) {
+        forceBtn.addEventListener('click', () => {
+          closeConflictModal();
+          if (appState && appState.id) {
+            pushScheduleToSheet(appState, true);
+          }
+        });
+      }
+    })();
+
+    async function pushScheduleToSheet(targetState, force = false) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl || !targetState || !targetState.id) return;
+      const safeId = sanitizeId(targetState.id);
+      if (!safeId) return;
+
+      if (!Array.isArray(targetState.rows) || targetState.rows.length === 0) {
+        updateSyncIndicator('idle', '草稿（新增行程後同步）');
+        return;
+      }
+
+      if (appState && appState.id === safeId) {
+        updateSyncIndicator('syncing', '正在同步雲端...');
+      }
+
+      try {
+        // 純前端衝突偵測（不改 GAS）：推送前先確認雲端是否有比上次同步更新的版本
+        const baseSynced = Number(targetState._lastSyncedUpdatedAt) || Number(appState && appState.id === safeId ? lastSyncedUpdatedAt : 0) || 0;
+        if (!force && baseSynced > 0) {
+          const checkUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=getSchedule&id=${encodeURIComponent(safeId)}`;
+          const checkRes = await fetch(checkUrl, { method: 'GET' });
+          if (checkRes.ok) {
+            const checkData = await checkRes.json();
+            if (checkData && checkData.ok && checkData.schedule && typeof checkData.schedule === 'object') {
+              const remoteUpdated = Number(checkData.schedule.updatedAt) || 0;
+              const localUpdated = Number(targetState.updatedAt) || 0;
+              if (remoteUpdated > baseSynced && remoteUpdated !== localUpdated) {
+                const remote = normalizeState({ ...checkData.schedule, id: safeId, _isLocalDraft: false, _lastSyncedUpdatedAt: remoteUpdated });
+                if (appState && appState.id === safeId) {
+                  openConflictModal(remote);
+                }
+                return;
+              }
+            }
+          }
+        }
+
+        const cleanSchedule = { ...targetState, id: safeId, _isLocalDraft: false };
+        delete cleanSchedule._lastSyncedUpdatedAt;
+        const payloadObj = {
+          action: 'saveSchedule',
+          id: safeId,
+          schedule: cleanSchedule
+        };
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payloadObj)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.ok) {
+          targetState._isLocalDraft = false;
+          const savedAt = Number(data.updatedAt) || Number(targetState.updatedAt) || Date.now();
+          targetState.updatedAt = savedAt;
+          targetState._lastSyncedUpdatedAt = savedAt;
+          if (appState && appState.id === safeId) {
+            lastSyncedUpdatedAt = savedAt;
+          }
+          schedulesMap[safeId] = targetState;
+          recordScheduleInHistory(targetState);
+          saveAllLocalCaches();
+          if (appState && appState.id === safeId) {
+            if (data.status === 'skipped_empty_schedule') {
+              updateSyncIndicator('idle', '草稿（新增行程後同步）');
+            } else {
+              updateSyncIndicator('ok', '已同步雲端');
+            }
+          }
+        } else {
+          throw new Error((data && data.error) || '雲端儲存失敗');
+        }
+      } catch (err) {
+        console.warn('推送旅程至雲端失敗：', err);
+        if (appState && appState.id === safeId) {
+          updateSyncIndicator('error', '雲端同步失敗（已存本機）');
+        }
+      }
+    }
+
+    async function deleteScheduleFromSheet(scheduleId) {
+      const gasUrl = getGasUrl();
+      const safeId = sanitizeId(scheduleId);
+      if (!gasUrl || !safeId) return;
+      try {
+        await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteSchedule', id: safeId })
+        });
+      } catch (err) {
+        console.warn('從雲端刪除旅程失敗：', err);
+      }
+    }
+
     function persistData() {
       saveCurrentScheduleToLocal();
-      updateSyncIndicator('ok', '已儲存至本機');
+      if (getGasUrl()) {
+        scheduleGasSync(1200);
+      } else {
+        updateSyncIndicator('ok', '已儲存至本機');
+      }
     }
 
     function renderAll() {
@@ -1818,7 +1998,7 @@
       try {
         const ids = historyIndex.map(h => sanitizeId(h.id)).filter(Boolean);
         if (ids.length === 0) return;
-        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=getHistoryMeta&ids=${encodeURIComponent(ids.join(','))}`;
+        const queryUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=batchMeta&ids=${encodeURIComponent(ids.join(','))}`;
         const res = await fetch(queryUrl, { method: 'GET' });
         if (!res.ok) return;
         const data = await res.json();
@@ -1864,10 +2044,23 @@
           const remote = normalizeState({ ...data.schedule, id: safeId, _isLocalDraft: false });
           const localUpdated = Number(appState && appState.updatedAt) || 0;
           const remoteUpdated = Number(remote.updatedAt) || 0;
+          const baseSynced = Number(appState && appState._lastSyncedUpdatedAt) || 0;
+          const hasLocalRows = Boolean(appState && Array.isArray(appState.rows) && appState.rows.length > 0);
+          remote._lastSyncedUpdatedAt = remoteUpdated;
 
           if (!appState || appState.id !== safeId) return;
 
-          if (remoteUpdated >= localUpdated || appState.title === '載入中旅程...') {
+          if (
+            hasLocalRows &&
+            appState.title !== '載入中旅程...' &&
+            remoteUpdated > 0 &&
+            baseSynced > 0 &&
+            localUpdated > baseSynced &&
+            remoteUpdated > baseSynced &&
+            remoteUpdated !== localUpdated
+          ) {
+            openConflictModal(remote);
+          } else if (remoteUpdated >= localUpdated || appState.title === '載入中旅程...') {
             appState = remote;
             schedulesMap[safeId] = appState;
             lastSyncedUpdatedAt = remoteUpdated;
@@ -1876,16 +2069,22 @@
             renderAll();
             updateSyncIndicator('ok', '已同步雲端');
             if (!silent) showToast('已載入雲端最新進度 ☁️');
+          } else if (hasLocalRows) {
+            pushScheduleToSheet(appState);
           } else {
             updateSyncIndicator('ok', '本機較新');
           }
         } else {
-          if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
-            appState.title = '我的新旅程';
-            appState._isLocalDraft = true;
-            renderHeader();
+          if (appState && appState.id === safeId && Array.isArray(appState.rows) && appState.rows.length > 0) {
+            pushScheduleToSheet(appState);
+          } else {
+            if (appState && appState.id === safeId && appState.title === '載入中旅程...') {
+              appState.title = '我的新旅程';
+              appState._isLocalDraft = true;
+              renderHeader();
+            }
+            updateSyncIndicator('idle', '草稿（新增行程後同步）');
           }
-          updateSyncIndicator('idle', '草稿（新增行程後同步）');
         }
       } catch (err) {
         console.warn('從雲端讀取旅程失敗：', err);
@@ -4806,9 +5005,11 @@
     function executeDeleteScheduleCompletely(targetId, targetTitle = '此旅程') {
       const safeId = sanitizeId(targetId);
       if (!safeId) return;
+      clearTimeout(gasSyncTimer);
       delete schedulesMap[safeId];
       historyIndex = historyIndex.filter(h => sanitizeId(h.id) !== safeId);
       saveAllLocalCaches();
+      deleteScheduleFromSheet(safeId);
 
       if (appState && appState.id === safeId) {
         appState = null;
