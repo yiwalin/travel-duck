@@ -2555,15 +2555,35 @@
       if (!pop || !txt) return;
 
       const actual = getActualRowDateRange();
-      if (!actual || (actual.min === appState.startDate && actual.max === appState.endDate)) {
+      const start = sanitizeDate(appState && appState.startDate);
+      const end = sanitizeDate(appState && appState.endDate) || start;
+      if (!actual) {
         pendingTripDateSync = null;
         pop.classList.add('hidden');
         return;
       }
 
-      pendingTripDateSync = actual;
-      const rangeLabel = formatShortDateRangeLabel(actual.min, actual.max);
-      txt.textContent = `要將旅程日期同步更新為 ${rangeLabel} 嗎？`;
+      // 只要所有行程都在目前旅程區間 [start, end] 內，就不跳出打擾
+      const isOutOfRange = !start || !end || actual.min < start || actual.max > end;
+      if (!isOutOfRange) {
+        pendingTripDateSync = null;
+        pop.classList.add('hidden');
+        return;
+      }
+
+      // 完全重疊不到（例如預設 12/24 但第一個行程在 12/26）→ 直接建議實際行程區間
+      // 部分超出（例如 12/26-12/29 新增 12/24）→ 建議往外擴充，保留原本規劃的日期
+      const isDisjoint = !start || !end || actual.max < start || actual.min > end;
+      const suggested = isDisjoint
+        ? { min: actual.min, max: actual.max }
+        : {
+            min: actual.min < start ? actual.min : start,
+            max: actual.max > end ? actual.max : end
+          };
+
+      pendingTripDateSync = suggested;
+      const rangeLabel = formatShortDateRangeLabel(suggested.min, suggested.max);
+      txt.textContent = `行程日期超出旅程範圍，要同步更新為 ${rangeLabel} 嗎？`;
       pop.classList.remove('hidden');
       refreshIcons();
     }
