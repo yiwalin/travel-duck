@@ -367,7 +367,7 @@
   </section>
 
   <!-- ==================== 主內容區：單一旅程編輯視圖 (#/schedules/:id) ==================== -->
-  <main id="scheduleWorkspaceView" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+  <main id="scheduleWorkspaceView" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-20">
     <!-- 手機版：旅程日期區間設定（置於行程表上方，往下捲動即自然收離視線，不佔固定 Header） -->
     <div class="md:hidden mb-3 bg-white rounded-2xl border border-duck-200 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-1.5 min-w-0 flex-1">
@@ -1037,15 +1037,28 @@
     </div>
   </div>
 
-  <!-- 手機版右下角：回到行程頂部浮動按鈕 -->
+  <!-- 手機版右下角：回到行程頂部浮動按鈕（位於新增行程 FAB 上方） -->
   <button
     id="scrollToTopBtn"
     type="button"
     onclick="scrollToPageTop()"
-    class="md:hidden fixed bottom-5 right-4 z-30 w-11 h-11 rounded-full bg-duck-500 hover:bg-duck-600 active:scale-95 text-slate-900 font-black text-lg shadow-lg border border-duck-600 flex items-center justify-center opacity-0 pointer-events-none transition-all duration-200 cursor-pointer"
+    class="md:hidden fixed bottom-20 right-4 z-30 w-10 h-10 rounded-full bg-white hover:bg-duck-100 active:scale-95 text-slate-700 font-black text-base shadow-md border border-duck-300 flex items-center justify-center opacity-0 pointer-events-none transition-all duration-200 cursor-pointer"
     aria-label="回到行程頂部"
     title="回到行程頂部"
   >↑</button>
+
+  <!-- 全裝置右下角：懸浮「新增行程」按鈕（僅於旅程編輯頁顯示） -->
+  <button
+    id="fabAddRowBtn"
+    type="button"
+    onclick="openRowModal()"
+    class="hidden fixed bottom-5 right-4 md:bottom-6 md:right-6 z-30 inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-duck-500 hover:bg-duck-600 active:scale-95 text-slate-900 font-bold text-sm shadow-lg border border-duck-600 transition-all duration-150 cursor-pointer"
+    aria-label="新增行程"
+    title="新增行程"
+  >
+    <i data-lucide="plus" class="w-4 h-4"></i>
+    <span>新增行程</span>
+  </button>
 
   <!-- 確認對話框 (取代 confirm) -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
@@ -2282,6 +2295,8 @@
       if (mobileHamburgerWrap) mobileHamburgerWrap.classList.add('hidden');
 
       document.getElementById('tripTitleInput').value = '旅遊鴨｜旅程管理中心';
+      const fabAddRowBtn = document.getElementById('fabAddRowBtn');
+      if (fabAddRowBtn) fabAddRowBtn.classList.add('hidden');
       document.getElementById('tripTitleInput').disabled = true;
     }
 
@@ -2303,6 +2318,8 @@
       const mobileHamburgerWrap = document.getElementById('mobileHamburgerWrap');
       if (mobileHamburgerWrap) mobileHamburgerWrap.classList.remove('hidden');
 
+      const fabAddRowBtn = document.getElementById('fabAddRowBtn');
+      if (fabAddRowBtn) fabAddRowBtn.classList.remove('hidden');
       document.getElementById('tripTitleInput').disabled = false;
     }
 
