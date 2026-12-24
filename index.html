@@ -74,6 +74,36 @@
       top: 0;
       z-index: 10;
     }
+    #desktopItineraryTable.is-col-resized {
+      table-layout: fixed;
+    }
+    .col-resizer {
+      position: absolute;
+      top: 0;
+      right: -3px;
+      width: 7px;
+      height: 100%;
+      cursor: col-resize;
+      user-select: none;
+      touch-action: none;
+      z-index: 20;
+    }
+    .col-resizer::after {
+      content: "";
+      position: absolute;
+      top: 20%;
+      bottom: 20%;
+      left: 3px;
+      width: 2px;
+      border-radius: 9999px;
+      background-color: transparent;
+      transition: background-color 0.15s ease;
+    }
+    #desktopItineraryTable thead th:hover .col-resizer::after,
+    .col-resizer:hover::after,
+    .col-resizer.is-resizing::after {
+      background-color: #F59F00;
+    }
     button:focus-visible,
     a:focus-visible,
     input:focus-visible,
@@ -463,17 +493,27 @@
 
           <!-- 桌面版行程與交通表格 -->
           <div class="hidden md:block overflow-x-auto pb-4">
-            <table class="w-full min-w-[880px] text-left border-collapse table-sticky-header">
+            <table id="desktopItineraryTable" class="w-full min-w-[880px] text-left border-collapse table-sticky-header">
+              <colgroup id="desktopTableColgroup">
+                <col data-col-idx="0" />
+                <col data-col-idx="1" />
+                <col data-col-idx="2" />
+                <col data-col-idx="3" />
+                <col data-col-idx="4" />
+                <col data-col-idx="5" />
+                <col data-col-idx="6" />
+                <col data-col-idx="7" />
+              </colgroup>
               <thead class="bg-duck-50 border-b border-duck-200 text-xs font-bold text-slate-600">
                 <tr>
-                  <th class="py-2.5 px-2 w-[76px] whitespace-nowrap">日期</th>
-                  <th class="py-2.5 px-2 w-[92px] whitespace-nowrap">時間</th>
-                  <th class="py-2.5 px-2 w-[150px]">地點</th>
-                  <th class="py-2.5 px-2.5 min-w-[200px]">內容／安排</th>
-                  <th class="py-2.5 px-2 w-[112px] text-right whitespace-nowrap">金額／狀態</th>
-                  <th class="py-2.5 px-2 w-[124px]">分帳明細</th>
-                  <th class="py-2.5 px-2 w-[110px]">備註</th>
-                  <th class="py-2.5 px-1.5 w-[64px] text-center whitespace-nowrap">操作</th>
+                  <th class="py-2.5 px-2 w-[76px] whitespace-nowrap">日期<span class="col-resizer" data-resize-col="0" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[92px] whitespace-nowrap">時間<span class="col-resizer" data-resize-col="1" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[150px]">地點<span class="col-resizer" data-resize-col="2" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2.5 min-w-[200px]">內容／安排<span class="col-resizer" data-resize-col="3" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[112px] text-right whitespace-nowrap">金額／狀態<span class="col-resizer" data-resize-col="4" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[124px]">分帳明細<span class="col-resizer" data-resize-col="5" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[110px]">備註<span class="col-resizer" data-resize-col="6" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-1.5 w-[64px] text-center whitespace-nowrap">操作<span class="col-resizer" data-resize-col="7" title="拖曳調整欄寬（雙擊重設）"></span></th>
                 </tr>
               </thead>
               <tbody id="desktopTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -2174,9 +2214,113 @@
         updateSyncIndicator('idle', '本機暫存模式');
       }
 
+      initTableColumnResize();
       handleRouteChange();
       refreshIcons();
     });
+
+    // ==================== 桌面版表格欄位寬距拖曳調整 ====================
+    const COL_WIDTHS_STORAGE_KEY = 'travel_duck_v4_col_widths';
+    const COL_MIN_WIDTHS = [64, 68, 96, 120, 92, 92, 80, 56];
+
+    function loadSavedColWidths() {
+      try {
+        const raw = localStorage.getItem(COL_WIDTHS_STORAGE_KEY);
+        if (!raw) return null;
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length === 8 && arr.every(v => typeof v === 'number' && v >= 40)) {
+          return arr;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function saveColWidths(widths) {
+      try {
+        localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(widths));
+      } catch (e) {}
+    }
+
+    function applyColWidths(widths) {
+      const table = document.getElementById('desktopItineraryTable');
+      const colgroup = document.getElementById('desktopTableColgroup');
+      if (!table || !colgroup) return;
+      const cols = colgroup.querySelectorAll('col');
+      const ths = table.querySelectorAll('thead th');
+      if (!widths) {
+        table.classList.remove('is-col-resized');
+        table.style.width = '';
+        cols.forEach(c => { c.style.width = ''; });
+        ths.forEach(th => { th.style.width = ''; });
+        return;
+      }
+      let total = 0;
+      widths.forEach((w, i) => {
+        const clamped = Math.max(COL_MIN_WIDTHS[i] || 56, Math.round(w));
+        total += clamped;
+        if (cols[i]) cols[i].style.width = clamped + 'px';
+        if (ths[i]) ths[i].style.width = clamped + 'px';
+      });
+      table.classList.add('is-col-resized');
+      table.style.width = Math.max(880, total) + 'px';
+    }
+
+    function initTableColumnResize() {
+      const table = document.getElementById('desktopItineraryTable');
+      if (!table || table.dataset.resizeBound === '1') return;
+      table.dataset.resizeBound = '1';
+
+      const saved = loadSavedColWidths();
+      if (saved) applyColWidths(saved);
+
+      const handles = table.querySelectorAll('.col-resizer');
+      handles.forEach(handle => {
+        const colIdx = Number(handle.getAttribute('data-resize-col'));
+
+        handle.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try { localStorage.removeItem(COL_WIDTHS_STORAGE_KEY); } catch (err) {}
+          applyColWidths(null);
+          showToast('已重設欄位寬度');
+        });
+
+        handle.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          const ths = Array.from(table.querySelectorAll('thead th'));
+          const currentWidths = ths.map(th => Math.round(th.getBoundingClientRect().width));
+          applyColWidths(currentWidths);
+
+          const startX = e.clientX;
+          const startW = currentWidths[colIdx];
+          handle.classList.add('is-resizing');
+          document.body.style.userSelect = 'none';
+          document.body.style.cursor = 'col-resize';
+
+          const onPointerMove = (moveEvt) => {
+            const delta = moveEvt.clientX - startX;
+            const minW = COL_MIN_WIDTHS[colIdx] || 56;
+            currentWidths[colIdx] = Math.max(minW, Math.round(startW + delta));
+            applyColWidths(currentWidths);
+          };
+
+          const onPointerUp = () => {
+            handle.classList.remove('is-resizing');
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+            document.removeEventListener('pointermove', onPointerMove);
+            document.removeEventListener('pointerup', onPointerUp);
+            saveColWidths(currentWidths);
+          };
+
+          document.addEventListener('pointermove', onPointerMove);
+          document.addEventListener('pointerup', onPointerUp);
+        });
+      });
+    }
 
     window.addEventListener('hashchange', () => {
       handleRouteChange();
