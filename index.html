@@ -439,14 +439,26 @@
               <i data-lucide="map" class="w-5 h-5 text-duck-800"></i>
               <span>行程</span>
             </h2>
-            <button
-              type="button"
-              onclick="openRowModal()"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
-            >
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>新增行程</span>
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                id="toggleAllSubExpensesBtn"
+                onclick="toggleAllSubExpenses()"
+                class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-duck-50 border border-duck-300 text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer whitespace-nowrap"
+                title="一鍵展開或收合所有含資料的小記帳"
+              >
+                <i data-lucide="chevrons-down" class="w-4 h-4 text-duck-800"></i>
+                <span>展開小記帳</span>
+              </button>
+              <button
+                type="button"
+                onclick="openRowModal()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer whitespace-nowrap"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>新增行程</span>
+              </button>
+            </div>
           </div>
 
           <!-- 桌面版行程與交通表格 -->
@@ -1320,6 +1332,45 @@
       if (e) e.stopPropagation();
       if (expandedSubExpensesSet.has(rowId)) expandedSubExpensesSet.delete(rowId);
       else expandedSubExpensesSet.add(rowId);
+      renderRowsAndTransits();
+    }
+
+    function getVisibleRowsWithSubExpenses() {
+      if (!appState || !Array.isArray(appState.rows)) return [];
+      const visible = selectedDateFilter === 'ALL'
+        ? appState.rows
+        : appState.rows.filter(r => r.date === selectedDateFilter);
+      return visible.filter(r => Array.isArray(r.subExpenses) && r.subExpenses.length > 0);
+    }
+
+    function updateToggleAllSubExpensesBtn() {
+      const btn = document.getElementById('toggleAllSubExpensesBtn');
+      if (!btn) return;
+      const rowsWithSubs = getVisibleRowsWithSubExpenses();
+      if (rowsWithSubs.length === 0 && expandedSubExpensesSet.size === 0) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      const allExpanded = rowsWithSubs.length > 0
+        ? rowsWithSubs.every(r => expandedSubExpensesSet.has(r.id))
+        : expandedSubExpensesSet.size > 0;
+      btn.innerHTML = allExpanded
+        ? `${renderIcon('chevrons-up', 'w-4 h-4 text-duck-800')}<span>收合小記帳</span>`
+        : `${renderIcon('chevrons-down', 'w-4 h-4 text-duck-800')}<span>展開小記帳</span>`;
+      btn.setAttribute('aria-expanded', allExpanded ? 'true' : 'false');
+    }
+
+    function toggleAllSubExpenses() {
+      const rowsWithSubs = getVisibleRowsWithSubExpenses();
+      const allExpanded = rowsWithSubs.length > 0
+        ? rowsWithSubs.every(r => expandedSubExpensesSet.has(r.id))
+        : expandedSubExpensesSet.size > 0;
+      if (allExpanded) {
+        expandedSubExpensesSet.clear();
+      } else {
+        rowsWithSubs.forEach(r => expandedSubExpensesSet.add(r.id));
+      }
       renderRowsAndTransits();
     }
 
@@ -2654,6 +2705,7 @@
             <div class="text-xs mt-1">點擊「＋ 新增行程」開始規劃你的旅程吧！</div>
           </div>
         `;
+        updateToggleAllSubExpensesBtn();
         return;
       }
 
@@ -2670,6 +2722,7 @@
             此日期目前沒有安排行程。
           </div>
         `;
+        updateToggleAllSubExpensesBtn();
         return;
       }
 
@@ -2866,18 +2919,7 @@
             });
           }
 
-          desktopHtml += `
-            <tr class="bg-duck-50/60 border-b border-duck-200">
-              <td colspan="3"></td>
-              <td colspan="5" class="px-2.5 py-2">
-                <button
-                  type="button"
-                  onclick="openSubExpenseModal('${row.id}')"
-                  class="w-full py-1.5 rounded-xl border border-dashed border-duck-400 bg-white/80 hover:bg-duck-100 text-xs font-bold text-duck-900 transition cursor-pointer"
-                >＋ 新增小記帳</button>
-              </td>
-            </tr>
-          `;
+
         }
 
         // ===== 手機版行程卡片（修復空白問題） =====
@@ -2941,11 +2983,7 @@
                       `).join('')}
                     </div>`
                 }
-                <button
-                  type="button"
-                  onclick="openSubExpenseModal('${row.id}')"
-                  class="w-full py-1.5 rounded-lg border border-dashed border-duck-400 bg-white text-xs font-bold text-duck-900 cursor-pointer"
-                >＋ 新增小記帳</button>
+
               </div>
             ` : ''}
 
@@ -2962,37 +3000,63 @@
           </div>
         `;
 
-        // ===== 兩站之間的交通連接列（對齊 GitHub 原始版，分帳明細僅顯示旅伴各自金額） =====
-        if (idx < visibleRows.length - 1) {
-          const nextRow = visibleRows[idx + 1];
-          const tKey = getTransitKey(row, nextRow);
-          const tData = getTransitData(tKey);
-          if (tData.hidden) {
-            desktopHtml += `
-              <tr class="group/tgap h-2 bg-transparent">
-                <td colspan="8" class="p-0 relative">
-                  <div class="relative h-2 flex items-center justify-center">
-                    <div class="w-full border-t border-dashed border-transparent group-hover/tgap:border-duck-400 transition"></div>
+        // ===== 單一極細虛線縫隙（Hover 顯示「＋ 新增小記帳」；若此列後無交通區塊則同時顯示「＋ 加入交通」） =====
+        const hasNextVisibleRow = idx < visibleRows.length - 1;
+        const nextRowForGap = hasNextVisibleRow ? visibleRows[idx + 1] : null;
+        const gapTransitKey = nextRowForGap ? getTransitKey(row, nextRowForGap) : '';
+        const isNextTransitHidden = Boolean(nextRowForGap && getTransitData(gapTransitKey).hidden);
+
+        desktopHtml += `
+          <tr class="group/rgap h-2 bg-transparent">
+            <td colspan="8" class="p-0 relative">
+              <div class="relative h-2 flex items-center justify-center">
+                <div class="w-full border-t border-dashed border-transparent group-hover/rgap:border-duck-400 transition"></div>
+                <div class="absolute opacity-0 group-hover/rgap:opacity-100 focus-within:opacity-100 transition flex items-center gap-1.5 z-10 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onclick="openSubExpenseModal('${row.id}')"
+                    class="px-2.5 py-0.5 rounded-full bg-white hover:bg-duck-100 border border-dashed border-duck-400 text-[11px] font-bold text-duck-900 shadow-xs cursor-pointer"
+                    title="新增此行程的小記帳"
+                  >＋ 新增小記帳</button>
+                  ${isNextTransitHidden ? `
                     <button
                       type="button"
-                      onclick="restoreTransitBlock(event, '${tKey}')"
-                      class="absolute opacity-0 group-hover/tgap:opacity-100 focus:opacity-100 transition px-2.5 py-0.5 rounded-full bg-white hover:bg-duck-100 border border-dashed border-duck-400 text-[11px] font-bold text-duck-900 shadow-xs cursor-pointer whitespace-nowrap z-10"
+                      onclick="restoreTransitBlock(event, '${gapTransitKey}')"
+                      class="px-2.5 py-0.5 rounded-full bg-white hover:bg-duck-100 border border-dashed border-duck-400 text-[11px] font-bold text-duck-900 shadow-xs cursor-pointer"
                       title="恢復此兩站之間的交通區塊"
                     >＋ 加入交通</button>
-                  </div>
-                </td>
-              </tr>
-            `;
-            mobileHtml += `
-              <div class="flex items-center justify-center -my-1.5">
-                <button
-                  type="button"
-                  onclick="restoreTransitBlock(event, '${tKey}')"
-                  class="px-3 py-0.5 rounded-full border border-dashed border-slate-200 hover:border-duck-400 bg-white/70 hover:bg-duck-50 text-[11px] font-semibold text-slate-400 hover:text-duck-900 transition cursor-pointer"
-                  title="恢復此兩站之間的交通區塊"
-                >＋ 交通</button>
+                  ` : ''}
+                </div>
               </div>
-            `;
+            </td>
+          </tr>
+        `;
+
+        mobileHtml += `
+          <div class="flex items-center justify-center gap-1.5 -my-1.5">
+            <button
+              type="button"
+              onclick="openSubExpenseModal('${row.id}')"
+              class="px-3 py-0.5 rounded-full border border-dashed border-slate-200 hover:border-duck-400 bg-white/70 hover:bg-duck-50 text-[11px] font-semibold text-slate-400 hover:text-duck-900 transition cursor-pointer"
+              title="新增此行程的小記帳"
+            >＋ 新增小記帳</button>
+            ${isNextTransitHidden ? `
+              <button
+                type="button"
+                onclick="restoreTransitBlock(event, '${gapTransitKey}')"
+                class="px-3 py-0.5 rounded-full border border-dashed border-slate-200 hover:border-duck-400 bg-white/70 hover:bg-duck-50 text-[11px] font-semibold text-slate-400 hover:text-duck-900 transition cursor-pointer"
+                title="恢復此兩站之間的交通區塊"
+              >＋ 加入交通</button>
+            ` : ''}
+          </div>
+        `;
+
+        // ===== 兩站之間的交通連接列（對齊 GitHub 原始版，分帳明細僅顯示旅伴各自金額） =====
+        if (hasNextVisibleRow) {
+          const nextRow = nextRowForGap;
+          const tKey = gapTransitKey;
+          const tData = getTransitData(tKey);
+          if (tData.hidden) {
             return;
           }
           const modeInfo = getTransportModeInfo(tData.mode);
@@ -3293,6 +3357,7 @@
 
       tbody.innerHTML = desktopHtml;
       mobileList.innerHTML = mobileHtml;
+      updateToggleAllSubExpensesBtn();
       refreshIcons();
     }
 
