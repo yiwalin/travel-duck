@@ -1162,6 +1162,48 @@
       renderRowsAndTransits();
     }
 
+    function deleteTransitBlock(e, transitKey) {
+      if (e) e.stopPropagation();
+      const prevExisted = Boolean(appState.transits && appState.transits[transitKey]);
+      const prevSnapshot = prevExisted
+        ? JSON.parse(JSON.stringify(appState.transits[transitKey]))
+        : null;
+      delete pendingTaxiDrafts[transitKey];
+      appState.transits[transitKey] = {
+        ...getTransitData(transitKey),
+        hidden: true,
+        amount: 0,
+        amountRange: null
+      };
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast('已刪除此段交通區塊', () => {
+        if (prevSnapshot) {
+          appState.transits[transitKey] = prevSnapshot;
+        } else {
+          delete appState.transits[transitKey];
+        }
+        renderRowsAndTransits();
+        renderSettlementPanel();
+        persistData();
+        showToast('已復原交通區塊');
+      });
+    }
+
+    function restoreTransitBlock(e, transitKey) {
+      if (e) e.stopPropagation();
+      const tData = getTransitData(transitKey);
+      appState.transits[transitKey] = {
+        ...tData,
+        hidden: false
+      };
+      renderRowsAndTransits();
+      renderSettlementPanel();
+      persistData();
+      showToast('已加入交通區塊');
+    }
+
     function renderIcon(name, className = 'w-4 h-4') {
       return `<i data-lucide="${escapeHtml(name)}" class="${className}"></i>`;
     }
@@ -2859,6 +2901,34 @@
           const nextRow = visibleRows[idx + 1];
           const tKey = getTransitKey(row, nextRow);
           const tData = getTransitData(tKey);
+          if (tData.hidden) {
+            desktopHtml += `
+              <tr class="group/tgap h-2 bg-transparent">
+                <td colspan="8" class="p-0 relative">
+                  <div class="relative h-2 flex items-center justify-center">
+                    <div class="w-full border-t border-dashed border-transparent group-hover/tgap:border-duck-400 transition"></div>
+                    <button
+                      type="button"
+                      onclick="restoreTransitBlock(event, '${tKey}')"
+                      class="absolute opacity-0 group-hover/tgap:opacity-100 focus:opacity-100 transition px-2.5 py-0.5 rounded-full bg-white hover:bg-duck-100 border border-dashed border-duck-400 text-[11px] font-bold text-duck-900 shadow-xs cursor-pointer whitespace-nowrap z-10"
+                      title="恢復此兩站之間的交通區塊"
+                    >＋ 加入交通</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+            mobileHtml += `
+              <div class="flex items-center justify-center -my-1.5">
+                <button
+                  type="button"
+                  onclick="restoreTransitBlock(event, '${tKey}')"
+                  class="px-3 py-0.5 rounded-full border border-dashed border-slate-200 hover:border-duck-400 bg-white/70 hover:bg-duck-50 text-[11px] font-semibold text-slate-400 hover:text-duck-900 transition cursor-pointer"
+                  title="恢復此兩站之間的交通區塊"
+                >＋ 交通</button>
+              </div>
+            `;
+            return;
+          }
           const modeInfo = getTransportModeInfo(tData.mode);
           const tAmt = Number(tData.amount) || 0;
           const tAmtFormatted = formatTransitAmountDisplay(tData);
@@ -3006,13 +3076,22 @@
               </td>
 
               <td class="py-3 px-1.5 align-middle text-center">
-                <button
-                  type="button"
-                  onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
-                  aria-label="編輯交通資訊與分帳"
-                  class="w-9 h-9 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition cursor-pointer"
-                  title="編輯交通方式與分帳"
-                >${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
+                <div class="flex items-center justify-center gap-0.5">
+                  <button
+                    type="button"
+                    onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
+                    aria-label="編輯交通資訊與分帳"
+                    class="p-1.5 rounded-lg hover:bg-duck-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition cursor-pointer"
+                    title="編輯交通方式與分帳"
+                  >${renderIcon('pencil', 'w-3.5 h-3.5')}</button>
+                  <button
+                    type="button"
+                    onclick="deleteTransitBlock(event, '${tKey}')"
+                    aria-label="刪除此段交通區塊"
+                    class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center transition cursor-pointer"
+                    title="刪除此段交通區塊"
+                  >${renderIcon('trash-2', 'w-3.5 h-3.5')}</button>
+                </div>
               </td>
             </tr>
           `;
@@ -3099,12 +3178,21 @@
                     >${isTransitExpanded ? '收合詳細資訊 ▴' : '展開詳細資訊 ▾'}</button>
                   ` : ''}
                 </div>
-                <button
-                  type="button"
-                  onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
-                  aria-label="編輯交通資訊"
-                  class="min-h-[38px] px-3 rounded-xl bg-white hover:bg-duck-100 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer shrink-0"
-                >編輯</button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onclick="openTransitModal('${tKey}', '${row.id}', '${nextRow.id}')"
+                    aria-label="編輯交通資訊"
+                    class="min-h-[38px] px-3 rounded-xl bg-white hover:bg-duck-100 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer shrink-0"
+                  >編輯</button>
+                  <button
+                    type="button"
+                    onclick="deleteTransitBlock(event, '${tKey}')"
+                    aria-label="刪除此段交通區塊"
+                    title="刪除此段交通區塊"
+                    class="w-[38px] h-[38px] rounded-xl bg-white hover:bg-rose-50 border border-slate-300 hover:border-rose-300 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >${renderIcon('trash-2', 'w-4 h-4')}</button>
+                </div>
               </div>
 
               ${taxiDraft ? `
@@ -4238,7 +4326,8 @@
         participants,
         shares,
         distanceMeters: currentTransitDistanceMeters || 0,
-        amountRange: currentTransitAmountRange
+        amountRange: currentTransitAmountRange,
+        hidden: false
       };
 
       closeTransitModal();
@@ -4313,7 +4402,7 @@
 
       for (let i = 0; i < appState.rows.length - 1; i++) {
         const key = getTransitKey(appState.rows[i], appState.rows[i + 1]);
-        if (appState.transits[key]) {
+        if (appState.transits[key] && !appState.transits[key].hidden) {
           accumulateItem(appState.transits[key]);
         }
       }
