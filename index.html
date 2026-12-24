@@ -1903,6 +1903,21 @@
       }
     })();
 
+    let isGasPushInFlight = false;
+    let gasPushQueued = false;
+    let gasPushQueuedForce = false;
+    const recentOwnPushTimestamps = new Set();
+
+    function recordOwnPushTimestamp(ts) {
+      const n = Number(ts) || 0;
+      if (!n) return;
+      recentOwnPushTimestamps.add(n);
+      if (recentOwnPushTimestamps.size > 20) {
+        const first = recentOwnPushTimestamps.values().next().value;
+        recentOwnPushTimestamps.delete(first);
+      }
+    }
+
     async function pushScheduleToSheet(targetState, force = false, useKeepalive = false) {
       const gasUrl = getGasUrl();
       if (!gasUrl || !targetState || !targetState.id) return;
@@ -1914,14 +1929,27 @@
         return;
       }
 
+      // 序列鎖：避免連續快速新增／編輯時兩筆 POST 併發，把自己的前一筆誤判成雲端衝突
+      if (isGasPushInFlight && !useKeepalive) {
+        gasPushQueued = true;
+        if (force) gasPushQueuedForce = true;
+        hasPendingGasSync = true;
+        return;
+      }
+
+      isGasPushInFlight = true;
+      const sentUpdatedAt = Number(targetState.updatedAt) || Date.now();
+      recordOwnPushTimestamp(sentUpdatedAt);
+
       if (appState && appState.id === safeId) {
         updateSyncIndicator('syncing', '正在同步雲端...');
       }
 
+      let shouldSkipQueue = false;
       try {
-        // 純前端衝突偵測（不改 GAS）：推送前先確認雲端是否有比上次同步更新的版本
+        // 純前端衝突偵測（不改 GAS）：推送前先確認雲端是否有「別人」比上次同步更新的版本
         const baseSynced = Number(targetState._lastSyncedUpdatedAt) || Number(appState && appState.id === safeId ? lastSyncedUpdatedAt : 0) || 0;
-        if (!force && baseSynced > 0) {
+        if (!force && baseSynced > 0 && !useKeepalive) {
           const checkUrl = `${gasUrl}${gasUrl.includes('?') ? '&' : '?'}action=getSchedule&id=${encodeURIComponent(safeId)}`;
           const checkRes = await fetch(checkUrl, { method: 'GET' });
           if (checkRes.ok) {
@@ -1929,8 +1957,12 @@
             if (checkData && checkData.ok && checkData.schedule && typeof checkData.schedule === 'object') {
               const remoteUpdated = Number(checkData.schedule.updatedAt) || 0;
               const localUpdated = Number(targetState.updatedAt) || 0;
-              if (remoteUpdated > baseSynced && remoteUpdated !== localUpdated) {
+              const isOwnSave = recentOwnPushTimestamps.has(remoteUpdated);
+              if (!isOwnSave && remoteUpdated > baseSynced && remoteUpdated !== localUpdated) {
                 const remote = normalizeState({ ...checkData.schedule, id: safeId, _isLocalDraft: false, _lastSyncedUpdatedAt: remoteUpdated });
+                shouldSkipQueue = true;
+                gasPushQueued = false;
+                gasPushQueuedForce = false;
                 if (appState && appState.id === safeId) {
                   openConflictModal(remote);
                 }
@@ -1940,7 +1972,7 @@
           }
         }
 
-        const cleanSchedule = { ...targetState, id: safeId, _isLocalDraft: false };
+        const cleanSchedule = { ...targetState, id: safeId, updatedAt: sentUpdatedAt, _isLocalDraft: false };
         delete cleanSchedule._lastSyncedUpdatedAt;
         const payloadObj = {
           action: 'saveSchedule',
@@ -1958,17 +1990,25 @@
         const data = await res.json();
         if (data && data.ok) {
           targetState._isLocalDraft = false;
-          hasPendingGasSync = false;
-          const savedAt = Number(data.updatedAt) || Number(targetState.updatedAt) || Date.now();
-          targetState.updatedAt = savedAt;
-          targetState._lastSyncedUpdatedAt = savedAt;
+          const savedAt = Number(data.updatedAt) || sentUpdatedAt;
+          recordOwnPushTimestamp(savedAt);
+          // 絕不將較新的本機 updatedAt 倒退覆蓋成舊的 savedAt
+          const prevSynced = Number(targetState._lastSyncedUpdatedAt) || 0;
+          targetState._lastSyncedUpdatedAt = Math.max(prevSynced, savedAt);
           if (appState && appState.id === safeId) {
-            lastSyncedUpdatedAt = savedAt;
+            lastSyncedUpdatedAt = Math.max(Number(lastSyncedUpdatedAt) || 0, savedAt);
+          }
+          const latestLocalUpdated = Number(targetState.updatedAt) || 0;
+          const hasNewerLocalEdit = latestLocalUpdated > sentUpdatedAt || gasPushQueued;
+          if (!hasNewerLocalEdit) {
+            hasPendingGasSync = false;
+          } else {
+            gasPushQueued = true;
           }
           schedulesMap[safeId] = targetState;
           recordScheduleInHistory(targetState);
           saveAllLocalCaches();
-          if (appState && appState.id === safeId) {
+          if (appState && appState.id === safeId && !hasNewerLocalEdit) {
             if (data.status === 'skipped_empty_schedule') {
               updateSyncIndicator('idle', '草稿（新增行程後同步）');
             } else {
@@ -1983,6 +2023,14 @@
         hasPendingGasSync = true;
         if (appState && appState.id === safeId) {
           updateSyncIndicator('error', '雲端同步失敗（點擊重試）');
+        }
+      } finally {
+        isGasPushInFlight = false;
+        if (!shouldSkipQueue && gasPushQueued && appState && appState.id) {
+          const nextForce = gasPushQueuedForce;
+          gasPushQueued = false;
+          gasPushQueuedForce = false;
+          pushScheduleToSheet(appState, nextForce);
         }
       }
     }
@@ -2176,6 +2224,7 @@
             appState.title !== '載入中旅程...' &&
             remoteUpdated > 0 &&
             baseSynced > 0 &&
+            !recentOwnPushTimestamps.has(remoteUpdated) &&
             localUpdated > baseSynced &&
             remoteUpdated > baseSynced &&
             remoteUpdated !== localUpdated
