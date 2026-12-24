@@ -5125,7 +5125,52 @@
       renderMemberModalList();
       renderAll();
       persistData();
-      showToast(`已新增旅伴：${name}`);
+
+      // 僅納入「平均分攤」且「加入前所有既有旅伴皆有勾選（全選）」的項目，排除僅部分人參與的項目
+      const prevMembers = appState.members.filter(m => m !== name);
+      const isAllExistingEqual = (item) => {
+        if (!item || item.splitMode === 'custom') return false;
+        const parts = Array.isArray(item.participants) ? item.participants : [];
+        return prevMembers.length > 0 && prevMembers.every(m => parts.includes(m));
+      };
+
+      const equalItems = [];
+      (appState.rows || []).forEach(r => {
+        if (isAllExistingEqual(r)) equalItems.push(r);
+        if (r && Array.isArray(r.subExpenses)) {
+          r.subExpenses.forEach(se => {
+            if (isAllExistingEqual(se)) equalItems.push(se);
+          });
+        }
+      });
+      Object.values(appState.transits || {}).forEach(t => {
+        if (t && !t.hidden && isAllExistingEqual(t)) equalItems.push(t);
+      });
+
+      if ((appState.rows || []).length > 0 && equalItems.length > 0) {
+        openConfirmModal(
+          '是否均攤已有行程預算？',
+          `已新增旅伴「${name}」。要將「${name}」一併加入目前 ${equalItems.length} 筆「全員平均分攤（已全選）」的行程、小記帳與交通項目嗎？（自訂金額與未全選項目不會變動）`,
+          () => {
+            equalItems.forEach(item => {
+              const parts = Array.isArray(item.participants) ? [...item.participants] : [];
+              if (!parts.includes(name)) parts.push(name);
+              item.participants = parts;
+              item.shares = buildNormalizedShares(item.amount, 'equal', item.participants, appState.members, null);
+            });
+            renderAll();
+            persistData();
+            showToast(`已將「${name}」加入 ${equalItems.length} 筆平均分攤預算 ✅`);
+          },
+          {
+            cancelText: '不用',
+            okText: '一併均攤',
+            okClass: 'px-4 py-2 rounded-xl bg-duck-500 hover:bg-duck-600 text-slate-900 text-sm font-bold shadow-xs cursor-pointer'
+          }
+        );
+      } else {
+        showToast(`已新增旅伴：${name}`);
+      }
     }
 
     function removeMember(name) {
@@ -5322,7 +5367,10 @@
       const subNoteEl = document.getElementById('confirmSubNote');
 
       if (cancelBtn) cancelBtn.textContent = options.cancelText || '取消';
-      if (okBtn) okBtn.textContent = options.okText || '確定';
+      if (okBtn) {
+        okBtn.textContent = options.okText || '確定';
+        okBtn.className = options.okClass || 'px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold shadow-xs cursor-pointer';
+      }
       if (subNoteEl) {
         if (options.subNote) {
           subNoteEl.textContent = options.subNote;
