@@ -462,7 +462,7 @@
           </div>
 
           <!-- 桌面版行程與交通表格 -->
-          <div class="hidden md:block overflow-x-auto">
+          <div class="hidden md:block overflow-x-auto pb-4">
             <table class="w-full min-w-[880px] text-left border-collapse table-sticky-header">
               <thead class="bg-duck-50 border-b border-duck-200 text-xs font-bold text-slate-600">
                 <tr>
@@ -3031,7 +3031,7 @@
             <td colspan="8" class="p-0 relative">
               <div class="relative h-2 flex items-center justify-center">
                 <div class="w-full border-t border-dashed border-transparent group-hover/rgap:border-duck-400 transition"></div>
-                <div class="absolute opacity-0 group-hover/rgap:opacity-100 focus-within:opacity-100 transition flex items-center gap-1.5 z-10 whitespace-nowrap">
+                <div class="absolute opacity-0 pointer-events-none group-hover/rgap:opacity-100 group-hover/rgap:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition flex items-center gap-1.5 z-10 whitespace-nowrap">
                   <button
                     type="button"
                     onclick="openSubExpenseModal('${row.id}')"
