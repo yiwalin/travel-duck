@@ -1264,10 +1264,16 @@
     }
 
     const PAYMENT_STATUSES = [
-      { key: 'estimated', label: '估算額', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300' },
-      { key: 'unpaid', label: '未付款', badgeClass: 'bg-rose-50 text-rose-700 border-rose-300' },
-      { key: 'paid', label: '已付款', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300' }
+      { key: 'estimated', label: '估算額', shortLabel: '估算', textClass: 'text-slate-900', dotClass: 'bg-slate-800', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300' },
+      { key: 'unpaid', label: '未付款', shortLabel: '未付', textClass: 'text-rose-600', dotClass: 'bg-rose-500', badgeClass: 'bg-rose-50 text-rose-700 border-rose-300' },
+      { key: 'paid', label: '已付款', shortLabel: '已付', textClass: 'text-emerald-600', dotClass: 'bg-emerald-500', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300' }
     ];
+
+    function getNextPaymentStatus(currentStatus) {
+      const key = normalizePaymentStatus(currentStatus);
+      const idx = PAYMENT_STATUSES.findIndex(s => s.key === key);
+      return PAYMENT_STATUSES[(idx + 1) % PAYMENT_STATUSES.length];
+    }
 
     function normalizePaymentStatus(status) {
       const s = String(status || '').trim().toLowerCase();
@@ -2965,11 +2971,10 @@
                   >${isSubExpanded ? '▴' : '▾'}</button>
                   <div
                     onclick="startInlineEdit(this, '${row.id}', 'amount')"
-                    class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums inline-block transition"
-                    title="點擊直接修改主帳金額（顯示含小帳總額）"
+                    class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold ${getPaymentStatusInfo(row.paymentStatus).textClass} tabular-nums inline-block transition"
+                    title="${getPaymentStatusInfo(row.paymentStatus).label}｜點擊修改主帳金額與付款狀態（顯示含小帳總額）"
                   >${amtFormatted}</div>
                 </div>
-                ${renderPaymentStatusBadge(row.paymentStatus, `setRowPaymentStatus('${row.id}', this.value)`, '行程付款狀態')}
               </div>
             </td>
 
@@ -3050,10 +3055,11 @@
                     <div class="font-bold text-slate-800 break-words">${escapeHtml(se.title || '未命名項目')}</div>
                   </td>
                   <td class="py-2.5 px-2 align-top text-right">
-                    <div class="flex flex-col items-end gap-1">
-                      <div class="font-bold text-slate-900 tabular-nums">NT$ ${seAmt.toLocaleString()}</div>
-                      ${renderPaymentStatusBadge(se.paymentStatus, `setSubExpensePaymentStatus('${row.id}', '${se.id}', this.value)`, '小記帳付款狀態')}
-                    </div>
+                    <div
+                      onclick="startInlineSubExpenseAmountEdit(this, '${row.id}', '${se.id}')"
+                      class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 font-bold ${getPaymentStatusInfo(se.paymentStatus).textClass} tabular-nums inline-block transition"
+                      title="${getPaymentStatusInfo(se.paymentStatus).label}｜點擊修改金額與付款狀態"
+                    >NT$ ${seAmt.toLocaleString()}</div>
                   </td>
                   <td onclick="openSubExpenseModal('${row.id}', '${se.id}')" class="py-2.5 px-2 align-top cursor-pointer hover:bg-duck-100/70 transition break-words">
                     ${seSplitHtml}
@@ -3099,7 +3105,7 @@
 
               <div class="flex flex-col items-end gap-1 shrink-0">
                 <div class="flex items-center gap-1">
-                  <span class="font-black text-sm text-slate-900 tabular-nums">${amtFormatted}</span>
+                  <span class="font-black text-sm ${getPaymentStatusInfo(row.paymentStatus).textClass} tabular-nums" title="${getPaymentStatusInfo(row.paymentStatus).label}">${amtFormatted}</span>
                   <button
                     type="button"
                     onclick="toggleSubExpensesExpand(event, '${row.id}')"
@@ -3336,11 +3342,10 @@
                   ` : `
                     <div
                       onclick="startInlineTransitEdit(this, '${tKey}', 'amount')"
-                      class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold text-slate-900 tabular-nums transition inline-block"
-                      title="${tData.amountRange && Number(tData.amountRange.max) > Number(tData.amountRange.min) ? `區間預算以最高 NT$ ${tAmt.toLocaleString()} 計算（點擊手動修改）` : '點擊直接修改交通費用'}"
+                      class="cursor-pointer hover:bg-white rounded-lg px-1.5 py-1 font-bold ${getPaymentStatusInfo(tData.paymentStatus).textClass} tabular-nums transition inline-block"
+                      title="${getPaymentStatusInfo(tData.paymentStatus).label}｜${tData.amountRange && Number(tData.amountRange.max) > Number(tData.amountRange.min) ? `區間預算以最高 NT$ ${tAmt.toLocaleString()} 計算（點擊修改金額與付款狀態）` : '點擊直接修改交通費用與付款狀態'}"
                     >${tAmtFormatted}</div>
                   `}
-                  ${renderPaymentStatusBadge(tData.paymentStatus, `setTransitPaymentStatus('${tKey}', this.value)`, '交通付款狀態')}
                 </div>
               </td>
 
@@ -3567,14 +3572,231 @@
       persistData();
     }
 
-    // ==================== 原地點擊編輯（行程與交通） ====================
+    // ==================== 原地點擊編輯（行程、小記帳與交通） ====================
+    let activeAmountStatusPopoverCleanup = null;
+
+    function closeAmountStatusPopover() {
+      if (typeof activeAmountStatusPopoverCleanup === 'function') {
+        activeAmountStatusPopoverCleanup();
+      }
+    }
+
+    function openAmountStatusPopover(anchorEl, initialAmount, initialStatus, titleText, onCommit) {
+      closeAmountStatusPopover();
+      if (!anchorEl) return;
+
+      const originalHtml = anchorEl.innerHTML;
+      anchorEl.dataset.editing = 'true';
+
+      const inputEl = document.createElement('input');
+      inputEl.type = 'number';
+      inputEl.min = '0';
+      inputEl.step = '1';
+      inputEl.value = Number(initialAmount) || 0;
+      inputEl.addEventListener('click', (e) => e.stopPropagation());
+
+      anchorEl.innerHTML = '';
+      anchorEl.appendChild(inputEl);
+
+      const popover = document.createElement('div');
+      popover.id = 'amountStatusPopover';
+      popover.setAttribute('data-amount-popover', '1');
+      popover.className = 'fixed z-50 bg-white border border-duck-300 rounded-xl shadow-lg p-1';
+      popover.addEventListener('click', (e) => e.stopPropagation());
+
+      let selectedStatus = normalizePaymentStatus(initialStatus);
+      const segGroup = document.createElement('div');
+      segGroup.className = 'inline-flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg whitespace-nowrap';
+      const segButtons = [];
+
+      const syncUi = () => {
+        const info = getPaymentStatusInfo(selectedStatus);
+        inputEl.className = `w-24 rounded-lg border border-duck-600 bg-white px-2 py-1 text-xs font-bold text-right tabular-nums outline-none ${info.textClass}`;
+        segButtons.forEach(({ key, btn, meta }) => {
+          const isActive = key === selectedStatus;
+          if (isActive) {
+            btn.className = `px-2.5 py-1 rounded-md text-xs font-bold bg-white shadow-xs transition cursor-pointer ${meta.textClass}`;
+          } else {
+            btn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer';
+          }
+        });
+      };
+
+      let closed = false;
+      const cleanup = (restoreDom = true) => {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+        document.removeEventListener('keydown', onKeydown);
+        window.removeEventListener('resize', positionPopover);
+        document.removeEventListener('scroll', positionPopover, true);
+        if (popover.parentNode) popover.parentNode.removeChild(popover);
+        if (restoreDom && anchorEl) {
+          anchorEl.dataset.editing = 'false';
+          anchorEl.innerHTML = originalHtml;
+        }
+        if (activeAmountStatusPopoverCleanup === cleanup) {
+          activeAmountStatusPopoverCleanup = null;
+        }
+      };
+      activeAmountStatusPopoverCleanup = cleanup;
+
+      const commit = (overrideStatus) => {
+        const newAmt = Math.max(0, Math.round(Number(inputEl.value) || 0));
+        const newStatus = normalizePaymentStatus(overrideStatus || selectedStatus);
+        cleanup(false);
+        anchorEl.dataset.editing = 'false';
+        onCommit(newAmt, newStatus);
+      };
+
+      PAYMENT_STATUSES.forEach(meta => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = meta.label;
+        btn.addEventListener('click', () => {
+          selectedStatus = meta.key;
+          syncUi();
+          commit(meta.key);
+        });
+        segGroup.appendChild(btn);
+        segButtons.push({ key: meta.key, btn, meta });
+      });
+      syncUi();
+      popover.appendChild(segGroup);
+
+      const arrowEl = document.createElement('span');
+      arrowEl.className = 'absolute w-2.5 h-2.5 rotate-45 bg-white pointer-events-none';
+      popover.appendChild(arrowEl);
+
+      document.body.appendChild(popover);
+
+      const positionPopover = () => {
+        if (!anchorEl || !document.body.contains(anchorEl)) {
+          popover.style.visibility = 'hidden';
+          return;
+        }
+        const rect = anchorEl.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) {
+          popover.style.visibility = 'hidden';
+          return;
+        }
+        popover.style.visibility = 'visible';
+        const popW = popover.offsetWidth || 180;
+        const popH = popover.offsetHeight || 38;
+        const gap = 10;
+        const anchorCenterY = rect.top + rect.height / 2;
+
+        let placeOnRight = rect.right + gap + popW <= window.innerWidth - 8;
+        let left = placeOnRight ? rect.right + gap : rect.left - popW - gap;
+        if (!placeOnRight && left < 8) {
+          placeOnRight = true;
+          left = Math.max(8, window.innerWidth - popW - 8);
+        }
+
+        let top = anchorCenterY - popH / 2;
+        top = Math.max(8, Math.min(top, window.innerHeight - popH - 8));
+
+        popover.style.left = `${Math.round(left)}px`;
+        popover.style.top = `${Math.round(top)}px`;
+
+        const arrowOffsetY = Math.max(8, Math.min(anchorCenterY - top - 5, popH - 18));
+        arrowEl.style.top = `${Math.round(arrowOffsetY)}px`;
+        if (placeOnRight) {
+          arrowEl.style.left = '-6px';
+          arrowEl.style.right = '';
+          arrowEl.className = 'absolute w-2.5 h-2.5 rotate-45 bg-white border-l border-b border-duck-300 pointer-events-none';
+        } else {
+          arrowEl.style.right = '-6px';
+          arrowEl.style.left = '';
+          arrowEl.className = 'absolute w-2.5 h-2.5 rotate-45 bg-white border-r border-t border-duck-300 pointer-events-none';
+        }
+      };
+      positionPopover();
+
+      const onOutsidePointerDown = (e) => {
+        if (!popover.contains(e.target) && (!anchorEl || !anchorEl.contains(e.target))) {
+          commit();
+        }
+      };
+      const onKeydown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(true);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        }
+      };
+      document.addEventListener('keydown', onKeydown);
+      window.addEventListener('resize', positionPopover);
+      document.addEventListener('scroll', positionPopover, true);
+      setTimeout(() => {
+        document.addEventListener('pointerdown', onOutsidePointerDown, true);
+      }, 0);
+
+      inputEl.focus();
+      if (inputEl.select) inputEl.select();
+    }
+
+    function startInlineSubExpenseAmountEdit(containerEl, rowId, subId) {
+      const row = appState.rows.find(r => r.id === rowId);
+      if (!row || !Array.isArray(row.subExpenses)) return;
+      const sub = row.subExpenses.find(se => se.id === subId);
+      if (!sub) return;
+
+      openAmountStatusPopover(
+        containerEl,
+        sub.amount,
+        sub.paymentStatus,
+        '編輯小記帳金額與狀態',
+        (newAmt, newStatus) => {
+          sub.amount = newAmt;
+          sub.paymentStatus = newStatus;
+          if (sub.splitMode !== 'custom') {
+            sub.shares = buildNormalizedShares(newAmt, 'equal', sub.participants || [], appState.members, null);
+          }
+          renderRowsAndTransits();
+          renderSettlementPanel();
+          persistData();
+        }
+      );
+    }
+
     function startInlineEdit(containerEl, rowId, field) {
-      if (!containerEl || containerEl.dataset.editing === 'true') return;
+      if (!containerEl) return;
       const row = appState.rows.find(r => r.id === rowId);
       if (!row) return;
 
-      containerEl.dataset.editing = 'true';
       const oldVal = row[field] ?? '';
+
+      if (field === 'amount') {
+        openAmountStatusPopover(
+          containerEl,
+          oldVal,
+          row.paymentStatus,
+          '編輯主帳金額與狀態',
+          (newAmt, newStatus) => {
+            row.amount = newAmt;
+            row.paymentStatus = newStatus;
+            if (row.splitMode !== 'custom') {
+              row.shares = buildNormalizedShares(newAmt, 'equal', row.participants || [], appState.members, null);
+            } else {
+              const currentSum = (row.participants || []).reduce((acc, p) => acc + (Number(row.shares?.[p]) || 0), 0);
+              if (currentSum !== newAmt) {
+                showToast('金額已更新，建議開啟分帳設定核對不規則分攤總和');
+              }
+            }
+            renderDateFilterBar();
+            renderRowsAndTransits();
+            renderSettlementPanel();
+            persistData();
+          }
+        );
+        return;
+      }
+
+      if (containerEl.dataset.editing === 'true') return;
+      containerEl.dataset.editing = 'true';
 
       let inputEl;
       if (field === 'date') {
@@ -3582,13 +3804,6 @@
         inputEl.type = 'date';
         inputEl.value = oldVal || appState.startDate || getTodayStr();
         inputEl.className = 'w-full rounded-lg border border-duck-600 bg-white px-2 py-1 text-xs outline-none';
-      } else if (field === 'amount') {
-        inputEl = document.createElement('input');
-        inputEl.type = 'number';
-        inputEl.min = '0';
-        inputEl.step = '1';
-        inputEl.value = Number(oldVal) || 0;
-        inputEl.className = 'w-24 rounded-lg border border-duck-600 bg-white px-2 py-1 text-xs font-bold text-right outline-none';
       } else if (field === 'content' || field === 'note') {
         inputEl = document.createElement('textarea');
         inputEl.rows = 2;
@@ -3612,18 +3827,7 @@
         committed = true;
         containerEl.dataset.editing = 'false';
 
-        if (field === 'amount') {
-          const newAmt = Math.max(0, Math.round(Number(inputEl.value) || 0));
-          row.amount = newAmt;
-          if (row.splitMode !== 'custom') {
-            row.shares = buildNormalizedShares(newAmt, 'equal', row.participants || [], appState.members, null);
-          } else {
-            const currentSum = (row.participants || []).reduce((acc, p) => acc + (Number(row.shares?.[p]) || 0), 0);
-            if (currentSum !== newAmt) {
-              showToast('金額已更新，建議開啟分帳設定核對不規則分攤總和');
-            }
-          }
-        } else if (field === 'spot') {
+        if (field === 'spot') {
           const trimmed = inputEl.value.trim();
           if (trimmed) row.spot = trimmed;
         } else if (field === 'date') {
@@ -3656,21 +3860,43 @@
     }
 
     function startInlineTransitEdit(containerEl, transitKey, field) {
-      if (!containerEl || containerEl.dataset.editing === 'true') return;
+      if (!containerEl) return;
       const tData = getTransitData(transitKey);
 
-      containerEl.dataset.editing = 'true';
       const oldVal = tData[field] ?? '';
 
-      let inputEl;
       if (field === 'amount') {
-        inputEl = document.createElement('input');
-        inputEl.type = 'number';
-        inputEl.min = '0';
-        inputEl.step = '1';
-        inputEl.value = Number(oldVal) || 0;
-        inputEl.className = 'w-24 rounded-lg border border-duck-600 bg-white px-2 py-1 text-xs font-bold text-right outline-none';
-      } else if (field === 'content' || field === 'note') {
+        openAmountStatusPopover(
+          containerEl,
+          oldVal,
+          tData.paymentStatus,
+          '編輯交通費用與狀態',
+          (newAmt, newStatus) => {
+            tData.amount = newAmt;
+            tData.amountRange = null;
+            tData.paymentStatus = newStatus;
+            if (tData.splitMode !== 'custom') {
+              tData.shares = buildNormalizedShares(newAmt, 'equal', tData.participants || [], appState.members, null);
+            } else {
+              const currentSum = (tData.participants || []).reduce((acc, p) => acc + (Number(tData.shares?.[p]) || 0), 0);
+              if (currentSum !== newAmt) {
+                showToast('交通金額已更新，建議點擊分帳欄核對不規則分攤總和');
+              }
+            }
+            appState.transits[transitKey] = tData;
+            renderRowsAndTransits();
+            renderSettlementPanel();
+            persistData();
+          }
+        );
+        return;
+      }
+
+      if (containerEl.dataset.editing === 'true') return;
+      containerEl.dataset.editing = 'true';
+
+      let inputEl;
+      if (field === 'content' || field === 'note') {
         inputEl = document.createElement('textarea');
         inputEl.rows = 2;
         inputEl.value = oldVal;
@@ -3693,21 +3919,7 @@
         committed = true;
         containerEl.dataset.editing = 'false';
 
-        if (field === 'amount') {
-          const newAmt = Math.max(0, Math.round(Number(inputEl.value) || 0));
-          tData.amount = newAmt;
-          tData.amountRange = null;
-          if (tData.splitMode !== 'custom') {
-            tData.shares = buildNormalizedShares(newAmt, 'equal', tData.participants || [], appState.members, null);
-          } else {
-            const currentSum = (tData.participants || []).reduce((acc, p) => acc + (Number(tData.shares?.[p]) || 0), 0);
-            if (currentSum !== newAmt) {
-              showToast('交通金額已更新，建議點擊分帳欄核對不規則分攤總和');
-            }
-          }
-        } else {
-          tData[field] = inputEl.value.trim();
-        }
+        tData[field] = inputEl.value.trim();
 
         appState.transits[transitKey] = tData;
         renderRowsAndTransits();
