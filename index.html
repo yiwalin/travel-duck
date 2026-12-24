@@ -191,15 +191,17 @@
             <span id="memberCountBadge" class="bg-duck-500 text-slate-900 font-bold text-xs px-2 py-0.5 rounded-full">0</span>
           </button>
 
-          <!-- 雲端同步狀態指示徽章 -->
-          <div
+          <!-- 雲端同步狀態指示徽章（點擊可立即同步／重試上傳） -->
+          <button
+            type="button"
             id="syncStatusBtn"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-slate-700 font-medium text-xs sm:text-sm border border-slate-200 shadow-2xs select-none"
-            title="即時雲端自動儲存狀態"
+            onclick="manualCloudSync()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-duck-50 hover:border-duck-300 text-slate-700 font-medium text-xs sm:text-sm border border-slate-200 shadow-2xs transition cursor-pointer"
+            title="點擊立即重新同步雲端／重試上傳"
           >
             <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
             <span id="syncLabel" class="hidden sm:inline">本機模式</span>
-          </div>
+          </button>
 
           <!-- 清除所有資料（首頁自動隱藏） -->
           <button
@@ -293,15 +295,18 @@
           <span id="mobileMenuMemberCount" class="bg-duck-500 text-slate-900 font-bold text-xs px-2.5 py-0.5 rounded-full">0 人</span>
         </button>
 
-        <div
-          class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold select-none"
+        <button
+          type="button"
+          onclick="closeMobileHamburgerMenu(); manualCloudSync();"
+          class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-duck-50 border border-slate-200 text-slate-700 font-bold transition cursor-pointer"
+          title="點擊立即重新同步雲端／重試上傳"
         >
-          <span class="inline-flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4 text-slate-500"></i><span>雲端共編狀態</span></span>
+          <span class="inline-flex items-center gap-2"><i data-lucide="cloud" class="w-4 h-4 text-slate-500"></i><span>雲端共編狀態（點擊同步）</span></span>
           <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
             <span id="mobileMenuSyncDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
             <span id="mobileMenuSyncLabel">本機模式</span>
           </span>
-        </div>
+        </button>
 
         <button
           type="button"
@@ -1706,14 +1711,18 @@
       saveAllLocalCaches();
     }
 
+    let hasPendingGasSync = false;
+
     function scheduleGasSync(delayMs = 1200) {
       const gasUrl = getGasUrl();
       if (!gasUrl || !appState || !appState.id) return;
       if (!Array.isArray(appState.rows) || appState.rows.length === 0) {
         clearTimeout(gasSyncTimer);
+        hasPendingGasSync = false;
         updateSyncIndicator('idle', '草稿（新增行程後同步）');
         return;
       }
+      hasPendingGasSync = true;
       clearTimeout(gasSyncTimer);
       updateSyncIndicator('syncing', '準備同步雲端...');
       const snapshotId = appState.id;
@@ -1722,6 +1731,59 @@
         if (target) pushScheduleToSheet(target);
       }, delayMs);
     }
+
+    function flushPendingGasSync(useKeepalive = false) {
+      if (!hasPendingGasSync || !getGasUrl() || !appState || !appState.id) return;
+      if (!Array.isArray(appState.rows) || appState.rows.length === 0) {
+        hasPendingGasSync = false;
+        return;
+      }
+      clearTimeout(gasSyncTimer);
+      pushScheduleToSheet(appState, false, useKeepalive);
+    }
+
+    async function manualCloudSync() {
+      if (!getGasUrl()) {
+        showToast('目前為本機模式，尚未設定雲端同步');
+        return;
+      }
+      if (currentRouteView !== 'schedule' || !appState || !appState.id) {
+        if (currentRouteView === 'home') {
+          await refreshOwnedHistoryMetadata();
+          showToast('已更新旅程清單摘要 ☁️');
+        }
+        return;
+      }
+      const hasLocalRows = Array.isArray(appState.rows) && appState.rows.length > 0;
+      const localNewer = hasLocalRows && (Number(appState.updatedAt) || 0) > (Number(appState._lastSyncedUpdatedAt) || 0);
+      if (hasPendingGasSync || localNewer) {
+        clearTimeout(gasSyncTimer);
+        await pushScheduleToSheet(appState, false);
+        showToast('已完成雲端同步確認 ☁️');
+      } else {
+        await pullScheduleByIdFromSheet(appState.id, false);
+      }
+    }
+
+    // 切背景、關閉分頁、恢復連線時自動補推未送出的修改
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingGasSync(true);
+      }
+    });
+    window.addEventListener('beforeunload', () => {
+      flushPendingGasSync(true);
+    });
+    window.addEventListener('online', () => {
+      if (currentRouteView === 'schedule' && appState && appState.id) {
+        const hasLocalRows = Array.isArray(appState.rows) && appState.rows.length > 0;
+        const localNewer = hasLocalRows && (Number(appState.updatedAt) || 0) > (Number(appState._lastSyncedUpdatedAt) || 0);
+        if (hasPendingGasSync || localNewer) {
+          flushPendingGasSync(false);
+          showToast('網路已恢復，正在自動補推雲端 ☁️');
+        }
+      }
+    });
 
     let pendingConflictRemote = null;
 
@@ -1786,7 +1848,7 @@
       }
     })();
 
-    async function pushScheduleToSheet(targetState, force = false) {
+    async function pushScheduleToSheet(targetState, force = false, useKeepalive = false) {
       const gasUrl = getGasUrl();
       if (!gasUrl || !targetState || !targetState.id) return;
       const safeId = sanitizeId(targetState.id);
@@ -1830,15 +1892,18 @@
           id: safeId,
           schedule: cleanSchedule
         };
-        const res = await fetch(gasUrl, {
+        const fetchOpts = {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payloadObj)
-        });
+        };
+        if (useKeepalive) fetchOpts.keepalive = true;
+        const res = await fetch(gasUrl, fetchOpts);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && data.ok) {
           targetState._isLocalDraft = false;
+          hasPendingGasSync = false;
           const savedAt = Number(data.updatedAt) || Number(targetState.updatedAt) || Date.now();
           targetState.updatedAt = savedAt;
           targetState._lastSyncedUpdatedAt = savedAt;
@@ -1860,8 +1925,9 @@
         }
       } catch (err) {
         console.warn('推送旅程至雲端失敗：', err);
+        hasPendingGasSync = true;
         if (appState && appState.id === safeId) {
-          updateSyncIndicator('error', '雲端同步失敗（已存本機）');
+          updateSyncIndicator('error', '雲端同步失敗（點擊重試）');
         }
       }
     }
