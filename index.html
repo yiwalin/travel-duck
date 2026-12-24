@@ -3102,6 +3102,7 @@
                       title="待確認的計程車參考區間（計算以最高金額 NT$ ${taxiDraft.max.toLocaleString()} 計）"
                     >${taxiDraft.currency} ${taxiDraft.min.toLocaleString()} – ${taxiDraft.max.toLocaleString()}</div>
                     <div
+                      data-taxi-draft-wrap
                       onclick="event.stopPropagation()"
                       class="absolute right-1 top-full mt-1 z-40 w-56 bg-white border border-duck-400 rounded-2xl shadow-xl p-3 text-left space-y-2"
                     >
@@ -3262,7 +3263,7 @@
               </div>
 
               ${taxiDraft ? `
-                <div onclick="event.stopPropagation()" class="bg-amber-50 border border-duck-400 rounded-xl p-2.5 space-y-2 text-xs">
+                <div data-taxi-draft-wrap onclick="event.stopPropagation()" class="bg-amber-50 border border-duck-400 rounded-xl p-2.5 space-y-2 text-xs">
                   <div class="text-slate-700 leading-snug">
                     是否套用計程車參考區間（約 ${taxiDraft.distanceKm} km）？計算以最高 <span class="font-bold text-slate-900">${taxiDraft.currency} ${taxiDraft.max.toLocaleString()}</span> 計。
                   </div>
@@ -3688,6 +3689,10 @@
       }
       if (!e.target.closest('[data-spot-autocomplete-wrap]')) {
         closeSpotAutocomplete();
+      }
+      if (Object.keys(pendingTaxiDrafts).length > 0 && !e.target.closest('[data-taxi-draft-wrap]')) {
+        Object.keys(pendingTaxiDrafts).forEach(k => delete pendingTaxiDrafts[k]);
+        renderRowsAndTransits();
       }
     });
 
