@@ -1585,10 +1585,11 @@
       return { view: 'home', scheduleId: '' };
     }
 
-    function handleSearchScheduleByCode(e) {
+    async function handleSearchScheduleByCode(e) {
       e.preventDefault();
       const input = document.getElementById('homeScheduleCodeInput');
       if (!input) return;
+      const submitBtn = e.target ? e.target.querySelector('button[type="submit"]') : null;
       let raw = String(input.value || '').trim();
       if (!raw) {
         showToast('請先輸入旅程碼或專屬連結');
@@ -1610,9 +1611,48 @@
         return;
       }
 
-      input.value = '';
-      showToast(`正在前往旅程 #${code}...`);
-      navigateToSchedule(code);
+      // 1. 先檢查本機是否已有此旅程
+      if (schedulesMap && schedulesMap[code]) {
+        input.value = '';
+        showToast(`正在前往旅程 #${code}...`);
+        navigateToSchedule(code);
+        return;
+      }
+
+      // 2. 本機無紀錄時，向雲端核對是否真實存在（找不到不跳轉）
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        showToast(`找不到旅程「${code}」（本機無此紀錄）`);
+        input.focus();
+        return;
+      }
+
+      const originalBtnText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '查詢中...';
+      }
+      try {
+        const res = await fetch(`${gasUrl}?id=${encodeURIComponent(code)}`, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok || data.notFound || !data.schedule) {
+          showToast(`找不到旅程「${code}」，請確認旅程碼是否正確`);
+          input.focus();
+          return;
+        }
+        input.value = '';
+        showToast(`已找到旅程，正在前往 #${code}...`);
+        navigateToSchedule(code);
+      } catch (err) {
+        showToast('目前無法連線雲端核對旅程碼，請稍後再試');
+        input.focus();
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
+        }
+      }
     }
 
     function navigateToSchedule(scheduleId, replace = false) {
