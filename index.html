@@ -4217,10 +4217,10 @@
       ['fDate', 'fSpot', 'fAmount', 'fSplit'].forEach(clearFieldError);
       toggleRowSplitSection(Boolean(existing && Number(existing.amount) > 0));
       const payerSelect = document.getElementById('fPayer');
-      const defaultPayer = existing && appState.members.includes(existing.payer)
+      const defaultPayer = existing && existing.payer && appState.members.includes(existing.payer)
         ? existing.payer
-        : appState.members[0];
-      payerSelect.innerHTML = appState.members.map(m =>
+        : '';
+      payerSelect.innerHTML = `<option value="" ${!defaultPayer ? 'selected' : ''}>尚未指定（無人墊付）</option>` + appState.members.map(m =>
         `<option value="${escapeHtml(m)}" ${m === defaultPayer ? 'selected' : ''}>${escapeHtml(m)}</option>`
       ).join('');
 
@@ -4414,7 +4414,7 @@
       const rawAmt = document.getElementById('fAmount').value;
       const total = Math.round(Number(rawAmt) || 0);
       const paymentStatus = normalizePaymentStatus(document.getElementById('fPaymentStatus').value);
-      const payer = document.getElementById('fPayer').value || appState.members[0];
+      const payer = document.getElementById('fPayer').value || '';
       const participants = getCheckedParticipants('f_part_');
 
       let hasError = false;
@@ -4551,8 +4551,8 @@
       toggleTaxiEstimateBox();
 
       const payerSelect = document.getElementById('tPayer');
-      const defaultPayer = appState.members.includes(tData.payer) ? tData.payer : appState.members[0];
-      payerSelect.innerHTML = appState.members.map(m =>
+      const defaultPayer = tData.payer && appState.members.includes(tData.payer) ? tData.payer : '';
+      payerSelect.innerHTML = `<option value="" ${!defaultPayer ? 'selected' : ''}>尚未指定（無人墊付）</option>` + appState.members.map(m =>
         `<option value="${escapeHtml(m)}" ${m === defaultPayer ? 'selected' : ''}>${escapeHtml(m)}</option>`
       ).join('');
 
@@ -4780,7 +4780,7 @@
       const note = document.getElementById('tNote').value.trim();
       const total = Math.max(0, Math.round(Number(document.getElementById('tAmount').value) || 0));
       const paymentStatus = normalizePaymentStatus(document.getElementById('tPaymentStatus').value);
-      const payer = document.getElementById('tPayer').value || appState.members[0];
+      const payer = document.getElementById('tPayer').value || '';
       const participants = getCheckedParticipants('t_part_');
 
       let shares;
@@ -5213,8 +5213,8 @@
       document.getElementById('sNote').value = existing ? (existing.note || '') : '';
 
       const payerSelect = document.getElementById('sPayer');
-      const defaultPayer = existing && appState.members.includes(existing.payer) ? existing.payer : appState.members[0];
-      payerSelect.innerHTML = appState.members.map(m =>
+      const defaultPayer = existing && existing.payer && appState.members.includes(existing.payer) ? existing.payer : '';
+      payerSelect.innerHTML = `<option value="" ${!defaultPayer ? 'selected' : ''}>尚未指定（無人墊付）</option>` + appState.members.map(m =>
         `<option value="${escapeHtml(m)}" ${m === defaultPayer ? 'selected' : ''}>${escapeHtml(m)}</option>`
       ).join('');
 
@@ -5368,7 +5368,7 @@
       const title = document.getElementById('sTitle').value.trim();
       const total = Math.max(0, Math.round(Number(document.getElementById('sAmount').value) || 0));
       const paymentStatus = normalizePaymentStatus(document.getElementById('sPaymentStatus').value);
-      const payer = document.getElementById('sPayer').value || appState.members[0];
+      const payer = document.getElementById('sPayer').value || '';
       const note = document.getElementById('sNote').value.trim();
       const participants = getCheckedParticipants('s_part_');
 
