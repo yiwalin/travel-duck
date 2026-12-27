@@ -480,19 +480,15 @@
                 <col data-col-idx="3" />
                 <col data-col-idx="4" />
                 <col data-col-idx="5" />
-                <col data-col-idx="6" />
-                <col data-col-idx="7" />
               </colgroup>
               <thead class="bg-duck-50 border-b border-duck-200 text-xs font-bold text-slate-600">
                 <tr>
-                  <th class="py-2.5 px-2 w-[76px] whitespace-nowrap">日期<span class="col-resizer" data-resize-col="0" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2 w-[92px] whitespace-nowrap">時間<span class="col-resizer" data-resize-col="1" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2 w-[150px]">地點<span class="col-resizer" data-resize-col="2" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2.5 min-w-[200px]">內容／安排<span class="col-resizer" data-resize-col="3" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2 w-[112px] text-right whitespace-nowrap">金額／狀態<span class="col-resizer" data-resize-col="4" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2 w-[124px]">分帳明細<span class="col-resizer" data-resize-col="5" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-2 w-[110px]">備註<span class="col-resizer" data-resize-col="6" title="拖曳調整欄寬（雙擊重設）"></span></th>
-                  <th class="py-2.5 px-1.5 w-[64px] text-center whitespace-nowrap">操作<span class="col-resizer" data-resize-col="7" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[236px]">行程／地點<span class="col-resizer" data-resize-col="0" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2.5 min-w-[220px]">內容／安排<span class="col-resizer" data-resize-col="1" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[116px] text-right whitespace-nowrap">金額／狀態<span class="col-resizer" data-resize-col="2" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[132px]">分帳明細<span class="col-resizer" data-resize-col="3" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-2 w-[124px]">備註<span class="col-resizer" data-resize-col="4" title="拖曳調整欄寬（雙擊重設）"></span></th>
+                  <th class="py-2.5 px-1.5 w-[64px] text-center whitespace-nowrap">操作<span class="col-resizer" data-resize-col="5" title="拖曳調整欄寬（雙擊重設）"></span></th>
                 </tr>
               </thead>
               <tbody id="desktopTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -2205,15 +2201,15 @@
     });
 
     // ==================== 桌面版表格欄位寬距拖曳調整 ====================
-    const COL_WIDTHS_STORAGE_KEY = 'travel_duck_v4_col_widths';
-    const COL_MIN_WIDTHS = [64, 68, 96, 120, 92, 92, 80, 56];
+    const COL_WIDTHS_STORAGE_KEY = 'travel_duck_v5_col_widths';
+    const COL_MIN_WIDTHS = [148, 120, 92, 92, 80, 56];
 
     function loadSavedColWidths() {
       try {
         const raw = localStorage.getItem(COL_WIDTHS_STORAGE_KEY);
         if (!raw) return null;
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length === 8 && arr.every(v => typeof v === 'number' && v >= 40)) {
+        if (Array.isArray(arr) && arr.length === 6 && arr.every(v => typeof v === 'number' && v >= 40)) {
           return arr;
         }
       } catch (e) {}
@@ -2836,7 +2832,7 @@
       if (appState.rows.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="py-14 px-6 text-center text-slate-400">
+            <td colspan="6" class="py-14 px-6 text-center text-slate-400">
               <img src="https://yiwalin.github.io/travel-duck/travel-duck-logo.svg" alt="旅遊鴨" class="w-16 h-16 mx-auto mb-2 object-contain" />
               <div class="font-bold text-slate-600 text-base">目前還沒有任何行程地點</div>
               <div class="text-xs mt-1">點擊右上角或下方的「＋ 新增行程」開始規劃你的旅程吧！</div>
@@ -2857,7 +2853,7 @@
       if (visibleRows.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="py-10 px-6 text-center text-slate-400 text-sm">
+            <td colspan="6" class="py-10 px-6 text-center text-slate-400 text-sm">
               此日期目前沒有安排行程，可切換上方日期或新增行程。
             </td>
           </tr>
@@ -2900,53 +2896,48 @@
         const shortDate = row.date ? row.date.slice(5) : '';
         const wk = getWeekdayName(row.date);
 
-        // ===== 桌面版 8 欄對齊（已移除舊版「誰墊誰攤」重複欄，恢復「備註」與「操作」對應） =====
+        // ===== 桌面版 6 欄對齊（日期＋時間合併在上、地點在下） =====
         desktopHtml += `
           <tr
             ${isCarryOver ? '' : `draggable="true" ondragstart="handleRowDragStart(event, '${row.id}')" ondragover="handleRowDragOver(event)" ondrop="handleRowDrop(event, '${row.id}')" ondragend="handleRowDragEnd()"`}
             class="${isCarryOver ? 'bg-slate-50/70 hover:bg-slate-50' : 'bg-white hover:bg-duck-50/70'} transition group"
           >
             <td class="py-3 px-2 align-top">
-              <div class="flex items-start gap-1">
+              <div class="flex items-start gap-1.5">
                 ${isCarryOver
-                  ? `<span class="pt-0.5 text-sm text-transparent select-none" aria-hidden="true">⋮⋮</span>`
-                  : `<span class="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-600 select-none pt-0.5 text-sm" title="拖曳上下調整行程順序">⋮⋮</span>`
+                  ? `<span class="pt-0.5 text-sm text-transparent select-none shrink-0" aria-hidden="true">⋮⋮</span>`
+                  : `<span class="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-600 select-none pt-0.5 text-sm shrink-0" title="拖曳上下調整行程順序">⋮⋮</span>`
                 }
-                <div
-                  onclick="startInlineEdit(this, '${row.id}', 'date')"
-                  class="cursor-pointer hover:bg-duck-100 rounded-lg px-1 py-0.5 transition"
-                  title="點擊直接修改日期"
-                >
-                  <div class="font-semibold text-slate-800 text-xs">${escapeHtml(shortDate)}</div>
-                  <div class="text-[11px] text-slate-400">${escapeHtml(wk)}</div>
-                  ${isCarryOver ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-duck-100 text-[10px] font-bold text-duck-900 whitespace-nowrap">前一日</span>` : ''}
+                <div class="flex-1 min-w-0 space-y-0.5">
+                  <div class="flex items-center flex-wrap gap-1 text-xs leading-tight">
+                    ${isCarryOver ? `<span class="px-1.5 py-0.5 rounded bg-duck-100 text-[10px] font-bold text-duck-900 whitespace-nowrap">前一日</span>` : ''}
+                    <span
+                      onclick="startInlineEdit(this, '${row.id}', 'date')"
+                      class="cursor-pointer hover:bg-duck-100 rounded px-1 py-0.5 -ml-1 font-medium text-slate-500 whitespace-nowrap transition"
+                      title="點擊直接修改日期"
+                    >${escapeHtml(shortDate.replace('-', '/'))}${wk ? `(${escapeHtml(wk.replace(/^週/, ''))})` : ''}</span>
+                    <span
+                      onclick="startInlineEdit(this, '${row.id}', 'time')"
+                      class="cursor-pointer hover:bg-duck-100 rounded px-1 py-0.5 font-medium text-slate-500 transition break-words"
+                      title="點擊直接修改預估時間"
+                    >${row.time ? escapeHtml(row.time) : '<span class="text-slate-300">填寫時間</span>'}</span>
+                  </div>
+                  <div class="flex items-start justify-between gap-1">
+                    <div
+                      onclick="startInlineEdit(this, '${row.id}', 'spot')"
+                      class="cursor-pointer hover:bg-duck-100 rounded-lg px-1 py-0.5 -ml-1 font-bold text-slate-900 flex-1 min-w-0 break-words transition"
+                      title="點擊直接修改地點名稱"
+                    >${escapeHtml(row.spot || '未命名地點')}</div>
+                    <a
+                      href="${escapeHtml(mapUrl)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 p-1.5 rounded-lg shrink-0 transition inline-flex items-center justify-center"
+                      title="在 Google 地圖開啟"
+                      aria-label="在 Google 地圖開啟"
+                    >${renderIcon('map-pin', 'w-3.5 h-3.5')}</a>
+                  </div>
                 </div>
-              </div>
-            </td>
-
-            <td class="py-3 px-2 align-top">
-              <div
-                onclick="startInlineEdit(this, '${row.id}', 'time')"
-                class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 min-h-[28px] text-xs font-medium text-slate-700 transition break-words"
-                title="點擊直接修改預估時間"
-              >${row.time ? escapeHtml(row.time) : '<span class="text-slate-300">填寫時間</span>'}</div>
-            </td>
-
-            <td class="py-3 px-2 align-top">
-              <div class="flex items-start justify-between gap-1">
-                <div
-                  onclick="startInlineEdit(this, '${row.id}', 'spot')"
-                  class="cursor-pointer hover:bg-duck-100 rounded-lg px-1.5 py-1 -ml-1.5 font-bold text-slate-900 flex-1 min-w-0 break-words transition"
-                  title="點擊直接修改地點名稱"
-                >${escapeHtml(row.spot || '未命名地點')}</div>
-                <a
-                  href="${escapeHtml(mapUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-xs bg-duck-100 hover:bg-duck-300 text-slate-800 p-1.5 rounded-lg shrink-0 transition inline-flex items-center justify-center"
-                  title="在 Google 地圖開啟"
-                  aria-label="在 Google 地圖開啟"
-                >${renderIcon('map-pin', 'w-3.5 h-3.5')}</a>
               </div>
             </td>
 
@@ -3017,7 +3008,7 @@
           if (subList.length === 0) {
             desktopHtml += `
               <tr class="bg-duck-50/60 border-b border-duck-100 text-xs">
-                <td colspan="3"></td>
+                <td></td>
                 <td colspan="5" class="px-2.5 py-2.5 text-slate-400 text-center">尚無小記帳，點擊下方按鈕新增（例如：飲料、周邊、零食）</td>
               </tr>
             `;
@@ -3050,7 +3041,7 @@
 
               desktopHtml += `
                 <tr class="bg-duck-50/60 border-b border-duck-100 text-xs">
-                  <td colspan="3"></td>
+                  <td></td>
                   <td class="py-2.5 px-2.5 align-top">
                     <div class="font-bold text-slate-800 break-words">${escapeHtml(se.title || '未命名項目')}</div>
                   </td>
@@ -3168,7 +3159,7 @@
 
         desktopHtml += `
           <tr class="group/rgap h-2 bg-transparent">
-            <td colspan="8" class="p-0 relative">
+            <td colspan="6" class="p-0 relative">
               <div class="relative h-2 flex items-center justify-center">
                 <div class="w-full border-t border-dashed border-transparent group-hover/rgap:border-duck-400 transition"></div>
                 <div class="absolute opacity-0 pointer-events-none group-hover/rgap:opacity-100 group-hover/rgap:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition flex items-center gap-1.5 z-10 whitespace-nowrap">
@@ -3252,41 +3243,38 @@
           desktopHtml += `
             <tr class="bg-slate-50 border-l-4 border-l-duck-500 hover:bg-duck-50/60 transition text-sm border-y border-slate-200">
               <td class="py-2.5 px-2 align-middle">
-                <div class="relative inline-block" data-transit-menu-wrap>
-                  <button
-                    type="button"
-                    onclick="toggleTransitMenu(event, 'desk_${tKey}')"
-                    class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white hover:bg-duck-200 border border-slate-200 text-slate-800 shadow-2xs transition cursor-pointer"
-                    title="切換交通方式（目前：${modeInfo.label}）"
-                    aria-label="切換交通方式，目前為 ${modeInfo.label}"
-                  >
-                    ${renderIcon(modeInfo.icon, 'w-4 h-4')}
-                  </button>
-                  <div
-                    id="tmenu_desk_${tKey}"
-                    class="hidden absolute left-full top-1/2 -translate-y-1/2 ml-2 z-40 bg-white border border-duck-300 shadow-xl rounded-2xl p-1.5 flex items-center gap-1 whitespace-nowrap"
-                  >
-                    ${TRANSPORT_MODES.map(m => `
-                      <button
-                        type="button"
-                        onclick="selectTransitModeQuick(event, '${tKey}', '${m.key}', '${row.id}', '${nextRow.id}')"
-                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl transition cursor-pointer ${
-                          m.key === tData.mode
-                            ? 'bg-duck-500 text-slate-900 shadow-2xs'
-                            : 'hover:bg-duck-100 text-slate-700'
-                        }"
-                        title="${m.label}"
-                        aria-label="${m.label}"
-                      >
-                        ${renderIcon(m.icon, 'w-4 h-4')}
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
-              </td>
-
-              <td colspan="2" class="py-2.5 px-2 align-middle">
                 <div class="flex items-center gap-1.5">
+                  <div class="relative inline-block shrink-0" data-transit-menu-wrap>
+                    <button
+                      type="button"
+                      onclick="toggleTransitMenu(event, 'desk_${tKey}')"
+                      class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white hover:bg-duck-200 border border-slate-200 text-slate-800 shadow-2xs transition cursor-pointer"
+                      title="切換交通方式（目前：${modeInfo.label}）"
+                      aria-label="切換交通方式，目前為 ${modeInfo.label}"
+                    >
+                      ${renderIcon(modeInfo.icon, 'w-4 h-4')}
+                    </button>
+                    <div
+                      id="tmenu_desk_${tKey}"
+                      class="hidden absolute left-full top-1/2 -translate-y-1/2 ml-2 z-40 bg-white border border-duck-300 shadow-xl rounded-2xl p-1.5 flex items-center gap-1 whitespace-nowrap"
+                    >
+                      ${TRANSPORT_MODES.map(m => `
+                        <button
+                          type="button"
+                          onclick="selectTransitModeQuick(event, '${tKey}', '${m.key}', '${row.id}', '${nextRow.id}')"
+                          class="w-9 h-9 inline-flex items-center justify-center rounded-xl transition cursor-pointer ${
+                            m.key === tData.mode
+                              ? 'bg-duck-500 text-slate-900 shadow-2xs'
+                              : 'hover:bg-duck-100 text-slate-700'
+                          }"
+                          title="${m.label}"
+                          aria-label="${m.label}"
+                        >
+                          ${renderIcon(m.icon, 'w-4 h-4')}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
                   <div
                     onclick="startInlineTransitEdit(this, '${tKey}', 'duration')"
                     class="cursor-pointer hover:bg-white rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 transition flex-1 min-w-0 break-words"
@@ -3803,7 +3791,12 @@
         inputEl = document.createElement('input');
         inputEl.type = 'date';
         inputEl.value = oldVal || appState.startDate || getTodayStr();
-        inputEl.className = 'w-full rounded-lg border border-duck-600 bg-white px-2 py-1 text-xs outline-none';
+        inputEl.className = 'w-[116px] rounded-md border border-duck-600 bg-white px-1 py-0.5 text-xs outline-none';
+      } else if (field === 'time') {
+        inputEl = document.createElement('input');
+        inputEl.type = 'text';
+        inputEl.value = oldVal;
+        inputEl.className = 'w-[76px] rounded-md border border-duck-600 bg-white px-1.5 py-0.5 text-xs outline-none';
       } else if (field === 'content' || field === 'note') {
         inputEl = document.createElement('textarea');
         inputEl.rows = 2;
